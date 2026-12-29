@@ -88,20 +88,33 @@ class WikipediaBot(BaseWebAppBot):
         h1 = self.page.locator("h1#firstHeading").first
         title = h1.inner_text().strip() if h1.count() > 0 else query
 
-        # Get first 3 paragraphs
+        # Get first 3 lead paragraphs (keep short intros like "Python may refer to:")
         paras = self.page.locator("div#mw-content-text p").all()
         clean_paras = []
         for p in paras:
             txt = p.inner_text().strip()
-            if txt and len(txt) > 40:
+            if txt and len(txt) > 15:
                 clean_paras.append(txt)
             if len(clean_paras) >= 3:
                 break
 
+        # On disambiguation pages (e.g. "Python"), include the top listed entries as bullets
+        is_disambig = bool(clean_paras and "may refer to" in clean_paras[0].lower())
+        if not clean_paras or is_disambig:
+            items = []
+            for li in self.page.locator("div.mw-parser-output ul > li").all():
+                txt = " ".join(li.inner_text().split())
+                if txt and len(txt) > 3:
+                    items.append(f"- {txt[:180]}")
+                if len(items) >= 6:
+                    break
+            if items:
+                clean_paras.append("\n".join(items))
+
         full_body = "\n\n".join(clean_paras)
         return BotResult(
             success=True,
-            text=f"# {title}\n\n{full_body}",
-            data={"title": title, "url": self.page.url, "summary": full_body},
+            text=f"# {title}\n\n{full_body}" if full_body else f"# {title}",
+            data={"title": title, "url": self.page.url, "summary": full_body, "disambiguation": is_disambig},
             action="search",
         )

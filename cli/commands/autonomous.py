@@ -125,12 +125,13 @@ def cmd_do(args: argparse.Namespace) -> int:
     cache = PlanCache(kb)
     no_cache = bool(getattr(args, "no_cache", False))
     replan = bool(getattr(args, "replan", False))
+    dry_run = bool(getattr(args, "dry_run", False))
     auto_yes = getattr(args, "yes", False)
     output_dir = getattr(args, "output", "./output")
     gate = SafetyGate(
         allowed_domains=getattr(args, "allow_domain", None) or None,
         confirm_irreversible=not auto_yes,
-        dry_run=getattr(args, "dry_run", False),
+        dry_run=dry_run,
     )
     def _confirm_callback(target_url: str, instr: str) -> bool:
         if not sys.stdin or not sys.stdin.isatty():
@@ -327,7 +328,7 @@ def cmd_do(args: argparse.Namespace) -> int:
             explicit_name = getattr(args, "save_workflow", None)
             if explicit_name:
                 saved_path = cache.save(args.url, args.goal, res.steps, name=explicit_name, allow_unsafe=True, planner_bot=helper_bot)
-            elif not no_cache:
+            elif not no_cache and not dry_run:
                 saved_path = cache.save(args.url, args.goal, res.steps, planner_bot=helper_bot)
         print(json.dumps({
             "success": res.success,

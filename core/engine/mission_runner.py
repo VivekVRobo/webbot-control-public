@@ -352,7 +352,15 @@ class MissionRunner:
         return {
             "success": True,
             "job_id": job.job_id,
-            "artifacts": [{"id": a.artifact_id, "type": a.type, "path": a.path or "(inline)"} for a in artifacts],
+            "artifacts": [
+                {
+                    "id": a.artifact_id,
+                    "type": a.type,
+                    "path": a.path or "(inline)",
+                    **({"preview": " ".join(str(a.content).split())[:200]} if a.content else {}),
+                }
+                for a in artifacts
+            ],
         }
 
     def _execute_with_retry(self, step: StepDefinition, ctx: ExecutionContext) -> StepResult:

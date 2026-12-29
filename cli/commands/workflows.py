@@ -200,7 +200,11 @@ def cmd_workflow(args: argparse.Namespace) -> int:
         print(f"   Jobs: {result['completed']}/{result['total_jobs']} completed")
         for r in result.get("results", []):
             for art in r.get("artifacts", []):
-                print(f"   📦 {art['type']}: {art['path']}")
+                preview = art.get("preview")
+                if preview and art["path"] == "(inline)":
+                    print(f"   📦 {art['type']}: {preview}")
+                else:
+                    print(f"   📦 {art['type']}: {art['path']}")
         print("═" * 60)
         return 0 if result["status"] == "completed" else 1
     finally:
