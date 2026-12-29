@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Contributing Guide
-    url: https://github.com/VivekVRobo/webbot-control/blob/main/CONTRIBUTING.md
+    url: https://github.com/VivekVRobo/webbot-control-public/blob/main/CONTRIBUTING.md
     about: Setup instructions, adapter verification steps, and ethical guidelines.

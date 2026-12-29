@@ -7,8 +7,8 @@ Thanks for helping improve `webbot-control`! Contributions of all sizes are welc
 ## Development Setup
 
 ```bash
-git clone https://github.com/VivekVRobo/webbot-control.git
-cd webbot-control
+git clone https://github.com/VivekVRobo/webbot-control-public.git
+cd webbot-control-public
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1

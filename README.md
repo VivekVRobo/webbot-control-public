@@ -1,6 +1,6 @@
 # WebBot Control
 
-[![CI](https://github.com/VivekVRobo/webbot-control/actions/workflows/ci.yml/badge.svg)](https://github.com/VivekVRobo/webbot-control/actions/workflows/ci.yml)
+[![CI](https://github.com/VivekVRobo/webbot-control-public/actions/workflows/ci.yml/badge.svg)](https://github.com/VivekVRobo/webbot-control-public/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -41,7 +41,7 @@ All 131 registered adapters under `apps/` implement the shared `BaseWebAppBot` c
 | :--- | :--- | :--- |
 | **Core Engine** | Runtime, state store, planner, verifier, safety gate, challenge detector, MCP server | Deterministic pytest suite (CI Tier A) |
 | **Live Signed-In (5)** | Opt-in authenticated canary adapters | Manual local runs via `config/canaries.yaml` (`pytest -m live_canary`) |
-| **Live Public (23)** | Public unauthenticated sites (`auth_req=False`) | Weekly canary (`scripts/canary_batch_audit.py --public-only --limit 0`); **2026-12-29 headless run:** `15 ok`, `6 cloudflare_blocked`, `2 network/HTTP error` (`aliexpress` timeout, `behance` HTTP error) |
+| **Live Public (23)** | Public unauthenticated sites (`auth_req=False`) | Weekly canary (`scripts/canary_batch_audit.py --public-only --limit 0`); **2026-12-29 CI `ubuntu-latest`:** `17 ok`, `5 cloudflare_blocked`, `1 error` (`behance` HTTP failure) — `0` selector drift |
 | **Remaining (~103)** | Rest of the 131-app catalog in `apps/` | Mock/contract-tested only — selectors may drift; verification PRs welcome |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to mark or refresh an adapter against a live site.
