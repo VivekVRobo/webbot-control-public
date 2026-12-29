@@ -1,0 +1,40 @@
+# Notion Create Page Workflow
+# Usage: python bot.py workflow notion_create_page --var title="Meeting Notes" --var content="Discussion points..."
+
+name: notion_create_page
+app: notion
+
+variables:
+  title: ""
+  content: ""
+
+steps:
+  - id: navigate
+    navigate: "https://www.notion.so"
+    postconditions: [authenticated]
+    completion:
+      mode: any
+      conditions:
+        - strategy: network_idle
+      timeout: 20
+
+  - id: new_page
+    click: "New page"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: "[placeholder*='Untitled'], [data-content-editable-leaf]"
+      timeout: 10
+
+  - id: type_title
+    type:
+      field: "[placeholder*='Untitled']"
+      text: "{title}"
+
+  - id: type_content
+    type:
+      field: "[data-content-editable-leaf], .notion-page-content [contenteditable]"
+      text: "{content}"
+    postconditions: [url_changed]
+    on_failure: skip

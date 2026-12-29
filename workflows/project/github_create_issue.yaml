@@ -1,0 +1,45 @@
+# GitHub Create Issue Workflow
+# Usage: python bot.py workflow github_create_issue --var repo="user/repo" --var title="Bug" --var body="Details"
+
+name: github_create_issue
+app: github
+
+variables:
+  repo: ""
+  title: ""
+  body: ""
+
+steps:
+  - id: navigate_to_repo
+    navigate: "https://github.com/{repo}/issues/new"
+    postconditions: [authenticated]
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: "#issue_title, input[name='issue[title]']"
+      timeout: 15
+
+  - id: type_title
+    type:
+      field: "#issue_title, input[name='issue[title]']"
+      text: "{title}"
+
+  - id: type_body
+    type:
+      field: "#issue_body, textarea[name='issue[body]']"
+      text: "{body}"
+
+  - id: submit_issue
+    click: "button[type='submit']:has-text('Submit new issue')"
+    completion:
+      mode: any
+      conditions:
+        - strategy: url_contains
+          substring: "/issues/"
+        - strategy: element_appear
+          selector: ".js-issue-title"
+      timeout: 15
+    postconditions: [url_changed]
+    on_failure: abort
+    max_retries: 1

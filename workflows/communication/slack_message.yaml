@@ -1,0 +1,44 @@
+# Slack Message Workflow
+# Usage: python bot.py workflow slack_message --var channel="general" --var message="Hello team!"
+
+name: slack_message
+app: slack
+
+variables:
+  channel: "general"
+  message: ""
+
+steps:
+  - id: navigate
+    navigate: "https://app.slack.com"
+    preconditions: [authenticated]
+    completion:
+      mode: any
+      conditions:
+        - strategy: network_idle
+      timeout: 20
+
+  - id: find_channel
+    click: "{channel}"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: "[data-qa='message_input'], .ql-editor"
+      timeout: 10
+
+  - id: type_message
+    type:
+      field: "[data-qa='message_input'], .ql-editor"
+      text: "{message}"
+
+  - id: send_message
+    click: "[data-qa='texty_send_button'], button[aria-label='Send']"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: ".c-message_kit__text"
+      timeout: 10
+    on_failure: abort
+    max_retries: 1

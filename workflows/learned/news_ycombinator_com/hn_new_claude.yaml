@@ -1,0 +1,22 @@
+name: hn_new_claude
+app: news_ycombinator_com
+variables:
+  start_url: https://news.ycombinator.com/
+steps:
+- id: nav_start
+  navigate: https://news.ycombinator.com/
+  completion:
+    conditions:
+    - strategy: navigation
+- id: step_01_click
+  click: 'role=link[name="new"]'
+  metadata:
+    intent: click new
+    target_name: new
+- id: step_02_extract
+  action: extract
+  target: links
+  params:
+    kind: links
+  metadata:
+    intent: extract links

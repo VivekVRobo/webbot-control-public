@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose an improvement, new adapter, or modularization task (such as splitting bot.py).
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Features that attempt to bypass CAPTCHAs, WAFs, 2FA, passkeys, or access controls are out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What workflow or pain point would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should this work from a user's perspective?
+    validations:
+      required: true
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be interested in opening a PR for this.

@@ -1,0 +1,3 @@
+"""
+Communication category apps package
+"""

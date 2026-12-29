@@ -1,0 +1,58 @@
+# Gmail Send Email Workflow
+# Usage: python bot.py workflow gmail_send --var to="user@email.com" --var subject="Hello" --var body="Message body"
+
+name: gmail_send
+app: gmail
+
+variables:
+  to: ""
+  subject: ""
+  body: ""
+
+steps:
+  - id: navigate
+    navigate: "https://mail.google.com"
+    preconditions: [authenticated]
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: ".T-I.T-I-KE.L3, [role='button'][gh='cm']"
+      timeout: 20
+
+  - id: click_compose
+    click: ".T-I.T-I-KE.L3, [role='button'][gh='cm']"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: "input[name='to'], textarea[name='to']"
+      timeout: 10
+
+  - id: fill_to
+    type:
+      field: "input[name='to'], textarea[name='to']"
+      text: "{to}"
+
+  - id: fill_subject
+    type:
+      field: "input[name='subjectbox']"
+      text: "{subject}"
+
+  - id: fill_body
+    type:
+      field: "[role='textbox'][aria-label*='Body'], div[aria-label*='Message Body']"
+      text: "{body}"
+
+  - id: click_send
+    click: "[role='button'][aria-label*='Send'], div[data-tooltip*='Send']"
+    completion:
+      mode: any
+      conditions:
+        - strategy: text_appears
+          text: "Message sent"
+        - strategy: element_disappear
+          selector: ".AD"
+      timeout: 15
+    on_failure: abort
+    max_retries: 1

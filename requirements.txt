@@ -1,0 +1,11 @@
+# Web Automation Engine — Runtime Dependencies (v2.1.0)
+# Core browser automation, perception, verification & workflow orchestration
+playwright>=1.49.0
+Pillow>=10.4.0
+pyyaml>=6.0.2
+pydantic>=2.10.0
+
+# Optional extras (also defined in pyproject.toml):
+#   pip install -e ".[llm]"  -> openai, google-genai, httpx
+#   pip install -e ".[ui]"   -> fastapi, uvicorn, rich, typer
+#   pip install -e ".[dev]"  -> pytest, pytest-asyncio, ruff

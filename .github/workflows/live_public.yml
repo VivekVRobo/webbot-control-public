@@ -1,0 +1,62 @@
+name: Live Public Canary (Weekly)
+
+on:
+  schedule:
+    - cron: "0 6 * * 0"  # Weekly Sunday 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,ui]" httpx
+          python -m playwright install chromium
+          python -m playwright install-deps chromium
+      - name: Run zero-adapter live public perception suite (Tier B)
+        continue-on-error: true
+        run: pytest -m live_public -v
+      - name: Audit all 23 public (auth_req=False) adapters read-only
+        run: |
+          python scripts/canary_batch_audit.py \
+            --public-only --limit 0 --headless \
+            --output data/public_canary.json
+      - name: Write Markdown summary
+        if: always()
+        run: |
+          python -c "
+          import json, os, pathlib
+          p = pathlib.Path('data/public_canary.json')
+          if not p.exists():
+              raise SystemExit(0)
+          rep = json.loads(p.read_text(encoding='utf-8'))
+          lines = [
+              '## Live Public Adapter Canary (23 apps)',
+              '',
+              f\"**Summary:** \`{rep.get('summary', {})}\` ({rep.get('total', 0)} checked)\",
+              '',
+              '| App | Status | Latency (ms) |',
+              '| :--- | :--- | ---: |',
+          ]
+          for r in rep.get('results', []):
+              lines.append(f\"| \`{r['app_id']}\` | {r['status']} | {r['latency_ms']} |\")
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
+              fh.write('\n'.join(lines) + '\n')
+          "
+      - name: Upload canary report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-canary-report
+          path: data/public_canary.json
+          if-no-files-found: ignore

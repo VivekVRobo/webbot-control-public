@@ -1,0 +1,48 @@
+name: Adapter Verification / Selector Fix
+description: Report live verification results or selector drift for one of the 131 adapters in apps/.
+labels: ["adapter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We honestly track coverage (`Core engine + 5 live signed-in + 23 live public adapters verified; remaining ~103 mock-tested`). Please do **not** request CAPTCHA/anti-bot bypasses or paste cookies/session data.
+  - type: input
+    id: app_id
+    attributes:
+      label: Adapter ID (`apps/<category>/<app_id>`)
+      placeholder: "e.g. arxiv, github, notion"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Verification mode
+      options:
+        - Public (unauthenticated)
+        - Signed-in (local user session)
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Observed status
+      options:
+        - Verified working (read-only)
+        - Selector drift
+        - Login wall / auth check mismatch
+        - Challenge / CAPTCHA / WAF handoff triggered
+        - Crash / exception
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & OS
+      placeholder: "e.g. Playwright Chromium 1.49 on Linux"
+  - type: textarea
+    id: details
+    attributes:
+      label: Details & updated selector candidates (if any)
+      description: Redact any personal account identifiers or URLs.
+    validations:
+      required: true

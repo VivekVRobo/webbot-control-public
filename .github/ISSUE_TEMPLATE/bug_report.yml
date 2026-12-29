@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a crash, regression, or broken command in webbot-control.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please scrub any cookies, tokens, account names, or private URLs before submitting logs or screenshots.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal command or snippet to reproduce the issue.
+      placeholder: |
+        1. python bot.py ...
+        2. Observe error
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "e.g. 3.12.7"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted error output / traceback
+      render: shell

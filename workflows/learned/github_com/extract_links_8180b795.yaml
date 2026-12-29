@@ -1,0 +1,17 @@
+name: extract_links_8180b795
+app: github_com
+variables:
+  start_url: https://github.com/explore
+steps:
+- id: nav_start
+  navigate: https://github.com/explore
+  completion:
+    conditions:
+    - strategy: navigation
+- id: step_01_extract
+  action: extract
+  target: links
+  params:
+    kind: links
+  metadata:
+    intent: extract links

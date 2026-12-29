@@ -1,0 +1,3 @@
+"""
+Developer category apps package
+"""

@@ -1,0 +1,31 @@
+# ChatGPT Chat Workflow
+# Usage: python bot.py workflow chatgpt_chat --var message="Explain quantum entanglement"
+
+name: chatgpt_chat
+app: chatgpt
+
+variables:
+  message: "Hello, how are you?"
+
+steps:
+  - id: send_message
+    capability: chatgpt.send
+    params:
+      message: "{message}"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_disappear
+          selector: "[data-testid='stop-button']"
+        - strategy: content_stable
+          selector: ".message:last-child"
+          stable_seconds: 4
+      timeout: 120
+      verify: [response_not_empty]
+
+  - id: extract_response
+    action: wait
+    target: noop
+    extract:
+      type: text
+      selector: ".message:last-child, [data-message-author-role='assistant']:last-child"

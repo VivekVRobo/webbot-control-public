@@ -1,0 +1,32 @@
+# ChatGPT Image Generation Workflow
+# Usage: python bot.py workflow chatgpt_generate_image --var prompt="A sunset over Mars"
+
+name: chatgpt_generate_image
+app: chatgpt
+
+variables:
+  prompt: "A photorealistic landscape"
+  output_dir: "./output/images"
+
+steps:
+  - id: send_prompt
+    capability: chatgpt.send
+    params:
+      message: "{prompt}"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_disappear
+          selector: "[data-testid='stop-button']"
+        - strategy: content_stable
+          selector: ".message:last-child"
+          stable_seconds: 4
+      timeout: 180
+      verify: [response_not_empty]
+
+  - id: extract_image
+    capability: chatgpt.extract_image
+    extract:
+      type: image
+      save_dir: "{output_dir}"
+    postconditions: [file_saved]

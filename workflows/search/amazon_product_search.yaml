@@ -1,0 +1,38 @@
+# Amazon Product Search Workflow
+# Usage: python bot.py workflow amazon_product_search --var query="wireless headphones"
+
+name: amazon_product_search
+app: amazon
+
+variables:
+  query: "wireless headphones"
+
+steps:
+  - id: navigate
+    navigate: "https://www.amazon.com"
+    completion:
+      mode: any
+      conditions:
+        - strategy: network_idle
+      timeout: 15
+
+  - id: type_query
+    type:
+      field: "#twotabsearchtextbox, input[name='field-keywords']"
+      text: "{query}"
+
+  - id: submit_search
+    click: "#nav-search-submit-button, input[type='submit']"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: ".s-main-slot, .s-result-list"
+      timeout: 15
+
+  - id: extract_results
+    action: wait
+    target: noop
+    extract:
+      type: text
+      selector: ".s-main-slot"

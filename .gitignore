@@ -1,0 +1,51 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local Browser Sessions & Authentication Vaults (CRITICAL: Never commit session tokens/cookies)
+profiles/
+chatgpt/browser_profile/
+config/canaries.yaml
+data/traces/
+data/canary_*.json
+output/
+*.lock
+engine.lock
+engine.db
+chatgpt/state/engine.db
+chatgpt/state/engine.db-shm
+chatgpt/state/engine.db-wal
+chatgpt/state/runs/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Diagnostic failure dumps & temporary logs
+failed/
+chatgpt/failed/screenshots/
+chatgpt/failed/html/
+chatgpt/failed/metadata/
+chatgpt/logs/
+chatgpt/quarantine/
+*.log
+
+# Generated outputs & exports
+chatgpt/generated_images/
+chatgpt/exports/
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.env
+
+# IDE & OS files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

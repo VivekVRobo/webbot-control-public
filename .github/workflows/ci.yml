@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,ui]" httpx
+          python -m playwright install chromium
+      - name: Install Chromium system deps (Linux)
+        if: runner.os == 'Linux'
+        run: python -m playwright install-deps chromium
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Syntax & 1:1 registry coverage check
+        run: |
+          python -c "
+          import ast, pathlib
+          from apps.registry import registry
+          from core.runtime.capabilities import APP_CAPABILITIES
+          from core.policy.rate_limiter import SERVICE_POLICIES
+          for d in ['cli', 'core', 'apps', 'chatgpt', 'tests']:
+              for p in pathlib.Path(d).rglob('*.py'):
+                  ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
+          registry.discover_all()
+          apps = {a['app_id'] for a in registry.list_apps()}
+          assert apps == set(APP_CAPABILITIES), f'APP_CAPABILITIES mismatch: missing={apps - set(APP_CAPABILITIES)} extra={set(APP_CAPABILITIES) - apps}'
+          assert apps == set(SERVICE_POLICIES), f'SERVICE_POLICIES mismatch: missing={apps - set(SERVICE_POLICIES)} extra={set(SERVICE_POLICIES) - apps}'
+          print(f'Verified {len(apps)} apps cleanly (1:1 caps & policies)')
+          "
+      - name: Run deterministic test suite (Tier A)
+        run: |
+          pytest -m "not live_public and not live_canary and not live_desktop" \
+            --ignore=tests/test_131_apps_30_complex_tasks.py \
+            --ignore=tests/test_all_131_apps_deep_reasoning.py \
+            --ignore=tests/test_massive_fleet_60_tests_per_app.py \
+            --durations=15 -q
+
+  macos-smoke:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install, lint & import check
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,ui]" httpx
+          ruff check .
+          python -c "import bot; from apps.registry import registry; registry.discover_all(); assert len(registry.list_apps()) == 131"
+
+  build-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build sdist & wheel and smoke-test clean install
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/pip install dist/*.whl
+          /tmp/wheel-venv/bin/webbot --help > /dev/null
+          /tmp/wheel-venv/bin/python -c "import bot, cli, core; from apps.registry import registry; registry.discover_all(); assert len(registry.list_apps()) == 131"

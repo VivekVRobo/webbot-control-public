@@ -1,0 +1,18 @@
+name: search_query_0_fa24b7aa
+app: arxiv_org
+variables:
+  start_url: https://arxiv.org/search/
+steps:
+- id: nav_start
+  navigate: https://arxiv.org/search/
+  completion:
+    conditions:
+    - strategy: navigation
+- id: step_01_search
+  type:
+    field: '#query'
+    text: '{query_0}'
+    submit: true
+  metadata:
+    intent: search quantum computing
+    target_name: Search term or terms

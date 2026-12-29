@@ -1,0 +1,36 @@
+# Google Search Workflow
+# Usage: python bot.py workflow google_search --var query="latest AI news"
+
+name: google_search
+app: google
+
+variables:
+  query: "latest AI news"
+
+steps:
+  - id: navigate
+    navigate: "https://www.google.com"
+    completion:
+      mode: any
+      conditions:
+        - strategy: network_idle
+      timeout: 15
+
+  - id: type_query
+    type:
+      field: "textarea[name='q'], input[name='q']"
+      text: "{query}"
+      press: "Enter"
+    completion:
+      mode: any
+      conditions:
+        - strategy: element_appear
+          selector: "#search, #rso"
+      timeout: 15
+
+  - id: extract_results
+    action: wait
+    target: noop
+    extract:
+      type: text
+      selector: "#rso"

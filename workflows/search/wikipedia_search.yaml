@@ -1,0 +1,46 @@
+# Wikipedia Search & Extract Workflow
+# Usage: python bot.py workflow wikipedia_search --var query="Quantum Computing"
+
+name: wikipedia_search
+app: wikipedia
+
+variables:
+  query: "Quantum Computing"
+
+steps:
+  - id: navigate
+    navigate: "https://en.wikipedia.org"
+    completion:
+      mode: any
+      conditions:
+        - strategy: network_idle
+      timeout: 15
+
+  - id: type_query
+    type:
+      field: "#searchInput, input[name='search']"
+      text: "{query}"
+
+  - id: submit_search
+    click: "button.cdx-search-input__end-button, #searchButton, button:has-text('Search'), button[type='submit']"
+    completion:
+      mode: any
+      conditions:
+        - strategy: navigation
+        - strategy: url_contains
+          substring: "/wiki/"
+      timeout: 15
+
+  - id: extract_title
+    action: wait
+    target: noop
+    extract:
+      type: text
+      selector: "#firstHeading"
+
+  - id: extract_intro
+    action: wait
+    target: noop
+    extract:
+      type: text
+      selector: "#mw-content-text p"

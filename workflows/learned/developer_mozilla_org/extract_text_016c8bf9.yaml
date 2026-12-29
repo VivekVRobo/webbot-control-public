@@ -1,0 +1,17 @@
+name: extract_text_016c8bf9
+app: developer_mozilla_org
+variables:
+  start_url: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API
+steps:
+- id: nav_start
+  navigate: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API
+  completion:
+    conditions:
+    - strategy: navigation
+- id: step_01_extract
+  action: extract
+  target: text
+  params:
+    kind: text
+  metadata:
+    intent: extract text

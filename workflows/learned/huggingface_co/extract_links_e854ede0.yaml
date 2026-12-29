@@ -1,0 +1,17 @@
+name: extract_links_e854ede0
+app: huggingface_co
+variables:
+  start_url: https://huggingface.co/models
+steps:
+- id: nav_start
+  navigate: https://huggingface.co/models
+  completion:
+    conditions:
+    - strategy: navigation
+- id: step_01_extract
+  action: extract
+  target: links
+  params:
+    kind: links
+  metadata:
+    intent: extract links

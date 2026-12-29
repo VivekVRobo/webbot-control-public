@@ -1,0 +1,544 @@
+"""CLI command handlers: workflows."""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+
+from apps.registry import registry
+
+log = logging.getLogger(__name__)
+
+def cmd_chain(args: argparse.Namespace) -> int:
+
+    from core.browser import UniversalBrowser
+    from core.engine.action_chain import ActionChain
+    from core.engine.step_executor import StepExecutor
+    from core.runtime.context import ExecutionContext
+
+    raw_b = getattr(args, "browser", None) or "chrome"
+    b_choice = "edge" if raw_b == "msedge" else raw_b
+    isolated_choice = getattr(args, "isolated", False)
+    shared = not isolated_choice
+    profile = getattr(args, "profile", None)
+    account = getattr(args, "account", None) or "default"
+    headless = getattr(args, "headless", False)
+    if getattr(args, "watch", False):
+        headless = False
+
+    # Parse action tokens into ActionChain
+    chain = ActionChain(args.app)
+    tokens = list(args.actions)
+    i = 0
+    while i < len(tokens):
+        cmd = tokens[i].lower()
+        if cmd == "navigate" and i + 1 < len(tokens):
+            chain.navigate(tokens[i + 1])
+            i += 2
+        elif cmd == "click" and i + 1 < len(tokens):
+            chain.click(tokens[i + 1])
+            i += 2
+        elif cmd == "type" and i + 2 < len(tokens):
+            chain.type(tokens[i + 1], tokens[i + 2])
+            i += 3
+        elif cmd == "wait" and i + 1 < len(tokens):
+            chain.wait(tokens[i + 1])
+            i += 2
+        elif cmd == "scrape" and i + 1 < len(tokens):
+            chain.scrape(tokens[i + 1])
+            i += 2
+        elif cmd == "screenshot":
+            chain.screenshot()
+            i += 1
+        else:
+            print(f"⚠️  Unknown chain token: {tokens[i]}", file=sys.stderr)
+            i += 1
+
+    workflow = chain.compile()
+    print("═" * 60)
+    print(f"⛓️  ACTION CHAIN: {args.app}")
+    print(f"   Steps: {len(workflow.steps)}")
+    for s in workflow.steps:
+        print(f"   • {s.step_id}: {s.action.type} → {s.action.target}")
+    print("═" * 60)
+
+    # Get or create browser
+    registry.discover_all()
+    if registry.is_registered(args.app):
+        bot = registry.get_bot(args.app, browser_name=b_choice, account_name=account,
+                               profile_dir=profile, shared_profile=shared, isolated=isolated_choice, headless=headless)
+        try:
+            bot.start()
+            page = bot.page
+        except Exception:  # noqa: BLE001
+            page = None
+            bot = None
+    else:
+        browser = UniversalBrowser(
+            app_id=args.app, browser_name=b_choice, account_name=account,
+            custom_profile_dir=profile, shared_profile=shared, isolated=isolated_choice, headless=headless,
+        )
+        page = browser.start()
+        bot = None
+
+    if not page:
+        print("❌ Failed to start browser", file=sys.stderr)
+        return 1
+
+    ctx = ExecutionContext(page=page, app_id=args.app, output_dir=getattr(args, "output", "./output"))
+    executor = StepExecutor()
+
+    try:
+        for step in workflow.steps:
+            result = executor.execute(step, ctx)
+            status_icon = "✅" if result.state == "succeeded" else "❌"
+            print(f"  {status_icon} {step.step_id} ({step.action.type}:{step.action.target}) → {result.state}")
+            if result.error:
+                print(f"     Error: {result.error}")
+            if result.artifact:
+                art = result.artifact
+                if art.content:
+                    print(f"     📄 Extracted: {art.content[:200]}")
+                if art.path:
+                    print(f"     💾 Saved: {art.path}")
+            if result.state in ("failed_fatal", "cancelled"):
+                print("❌ Chain aborted due to fatal failure", file=sys.stderr)
+                return 1
+    finally:
+        if bot:
+            bot.close()
+        elif browser:
+            browser.close()
+
+    print("═" * 60)
+    print("✅ Chain completed successfully")
+    return 0
+
+
+def cmd_workflow(args: argparse.Namespace) -> int:
+    from core.browser import UniversalBrowser
+    from core.engine.mission_runner import MissionRunner
+    from core.engine.workflow_compiler import WorkflowCompiler
+    from core.runtime.context import ExecutionContext
+
+    raw_b = getattr(args, "browser", None) or "chrome"
+    b_choice = "edge" if raw_b == "msedge" else raw_b
+    isolated_choice = getattr(args, "isolated", False)
+    shared = not isolated_choice
+    profile = getattr(args, "profile", None)
+    account = getattr(args, "account", None) or "default"
+    headless = getattr(args, "headless", False)
+
+    # Find the workflow file
+    workflows = WorkflowCompiler.discover_workflows()
+    if args.name not in workflows:
+        print(f"❌ Workflow '{args.name}' not found. Available:", file=sys.stderr)
+        for name in sorted(workflows.keys()):
+            print(f"   • {name}", file=sys.stderr)
+        return 1
+
+    workflow = WorkflowCompiler.from_yaml(workflows[args.name])
+
+    # Parse variables
+    variables = {}
+    for var_str in getattr(args, "var", []):
+        if "=" in var_str:
+            k, v = var_str.split("=", 1)
+            variables[k.strip()] = v.strip()
+    workflow.variables.update(variables)
+
+    print("═" * 60)
+    print(f"📋 WORKFLOW: {workflow.name}")
+    print(f"   App: {workflow.app_id}")
+    print(f"   Steps: {len(workflow.steps)}")
+    print(f"   Variables: {workflow.variables}")
+    print("═" * 60)
+
+    registry.discover_all()
+    adapter = None
+    if registry.is_registered(workflow.app_id):
+        adapter = registry.get_bot(
+            workflow.app_id,
+            browser_name=b_choice,
+            account_name=account,
+            profile_dir=profile,
+            shared_profile=shared,
+            isolated=isolated_choice,
+            headless=headless,
+        )
+        page = adapter.start()
+        browser = None
+    else:
+        browser = UniversalBrowser(
+            app_id=workflow.app_id, browser_name=b_choice, account_name=account,
+            custom_profile_dir=profile, shared_profile=shared, isolated=isolated_choice, headless=headless,
+        )
+        page = browser.start()
+
+    from core.policy.safety_gate import SafetyGate
+    runner = MissionRunner()
+    ctx = ExecutionContext(
+        page=page, app_id=workflow.app_id,
+        output_dir=getattr(args, "output", "./output"),
+        variables=workflow.variables,
+        metadata={
+            "adapter": adapter,
+            "enforce_rate_limit": True,
+            "safety_gate": SafetyGate(confirm_irreversible=True),
+        } if adapter else {
+            "enforce_rate_limit": True,
+            "safety_gate": SafetyGate(confirm_irreversible=True),
+        },
+    )
+
+    try:
+        mission = runner.create_mission(workflow.name, workflow, inputs=[variables or {}])
+        result = runner.run_mission(mission, ctx)
+        print("═" * 60)
+        print(f"{'✅' if result['status'] == 'completed' else '⚠️'} Mission {result['status']}")
+        print(f"   Jobs: {result['completed']}/{result['total_jobs']} completed")
+        for r in result.get("results", []):
+            for art in r.get("artifacts", []):
+                print(f"   📦 {art['type']}: {art['path']}")
+        print("═" * 60)
+        return 0 if result["status"] == "completed" else 1
+    finally:
+        if adapter:
+            adapter.close()
+        elif browser:
+            browser.close()
+        runner.close()
+
+
+def cmd_batch(args: argparse.Namespace) -> int:
+    import csv as _csv
+
+    from core.browser import UniversalBrowser
+    from core.engine.mission_runner import MissionRunner
+    from core.engine.workflow_compiler import WorkflowCompiler
+    from core.runtime.context import ExecutionContext
+
+    raw_b = getattr(args, "browser", None) or "chrome"
+    b_choice = "edge" if raw_b == "msedge" else raw_b
+    isolated_choice = getattr(args, "isolated", False)
+    shared = not isolated_choice
+    profile = getattr(args, "profile", None)
+    account = getattr(args, "account", None) or "default"
+
+    workflows = WorkflowCompiler.discover_workflows()
+    if args.name not in workflows:
+        print(f"❌ Workflow '{args.name}' not found.", file=sys.stderr)
+        return 1
+
+    workflow = WorkflowCompiler.from_yaml(workflows[args.name])
+
+    # Load inputs from CSV or JSON
+    input_file = args.input
+    inputs: list[dict] = []
+    if input_file.endswith(".csv"):
+        with open(input_file, "r", encoding="utf-8") as f:
+            reader = _csv.DictReader(f)
+            inputs = [dict(row) for row in reader]
+    elif input_file.endswith(".json"):
+        with open(input_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            inputs = data if isinstance(data, list) else [data]
+    else:
+        print(f"❌ Unsupported input format: {input_file} (use .csv or .json)", file=sys.stderr)
+        return 1
+
+    print("═" * 60)
+    print(f"📦 BATCH EXECUTION: {workflow.name}")
+    print(f"   App: {workflow.app_id}")
+    print(f"   Jobs: {len(inputs)}")
+    print(f"   Workers: {args.workers}")
+    print(f"   Failure Budget: {getattr(args, 'failure_budget', 5)}")
+    print("═" * 60)
+
+    from core.engine.batch_executor import BatchExecutor
+    from core.notifications.notifier import CompositeNotifier
+    from core.policy.safety_gate import SafetyGate
+
+    accounts_arg = getattr(args, "accounts", None)
+    accounts_list = [a.strip() for a in accounts_arg.split(",") if a.strip()] if accounts_arg else []
+    headless_mode = not getattr(args, "headed", False)
+    use_async_tabs = bool(getattr(args, "async_tabs", False))
+    runner = MissionRunner(notifier=CompositeNotifier())
+
+    # Async overlapping multi-tab path when --async-tabs is passed
+    if use_async_tabs and args.workers > 1 and not (len(accounts_list) > 1):
+        from core.engine.async_batch_executor import AsyncBatchExecutor
+        try:
+            mission = runner.create_mission(
+                workflow.name, workflow, inputs=inputs,
+                concurrency=args.workers,
+                failure_budget=getattr(args, "failure_budget", 5),
+            )
+            result = AsyncBatchExecutor.run(
+                mission,
+                db_path="data/datr_state.db",
+                concurrency=args.workers,
+                headless=headless_mode,
+                safety_gate=SafetyGate(confirm_irreversible=True),
+                notifier=CompositeNotifier(),
+            )
+            print(json.dumps(result, indent=2))
+            return 0 if result["status"] == "completed" else 1
+        finally:
+            runner.close()
+
+    # Multi-process path when multiple accounts or --isolated with --workers > 1
+    if args.workers > 1 and (len(accounts_list) > 1 or isolated_choice):
+        eff_accounts = accounts_list if len(accounts_list) > 1 else [f"{account}_w{i+1}" for i in range(args.workers)]
+        try:
+            mission = runner.create_mission(
+                workflow.name, workflow, inputs=inputs,
+                concurrency=len(eff_accounts),
+                failure_budget=getattr(args, "failure_budget", 5),
+            )
+            result = BatchExecutor.run_multi_process(
+                mission,
+                db_path="data/datr_state.db",
+                workflow_path=workflows[args.name],
+                accounts=eff_accounts,
+                browser_name=b_choice,
+                isolated=isolated_choice,
+                headless=headless_mode,
+                output_dir=getattr(args, "output", "./output"),
+            )
+            print(json.dumps(result, indent=2))
+            return 0 if result["status"] == "completed" else 1
+        finally:
+            runner.close()
+
+    registry.discover_all()
+    adapter = None
+    if registry.is_registered(workflow.app_id):
+        adapter = registry.get_bot(
+            workflow.app_id,
+            browser_name=b_choice,
+            account_name=account,
+            profile_dir=profile,
+            shared_profile=shared,
+            isolated=isolated_choice,
+            headless=headless_mode,
+        )
+        page = adapter.start()
+        browser = None
+    else:
+        browser = UniversalBrowser(
+            app_id=workflow.app_id, browser_name=b_choice, account_name=account,
+            custom_profile_dir=profile, shared_profile=shared, isolated=isolated_choice, headless=headless_mode,
+        )
+        page = browser.start()
+
+    ctx = ExecutionContext(
+        page=page, app_id=workflow.app_id,
+        output_dir=getattr(args, "output", "./output"),
+        metadata={
+            "adapter": adapter,
+            "enforce_rate_limit": True,
+            "safety_gate": SafetyGate(confirm_irreversible=True),
+        } if adapter else {
+            "enforce_rate_limit": True,
+            "safety_gate": SafetyGate(confirm_irreversible=True),
+        },
+    )
+
+    try:
+        mission = runner.create_mission(
+            workflow.name, workflow, inputs=inputs,
+            concurrency=args.workers,
+            failure_budget=getattr(args, "failure_budget", 5),
+        )
+        if args.workers > 1:
+            result = BatchExecutor.run_multi_tab(
+                mission,
+                page.context,
+                runner,
+                num_tabs=args.workers,
+                output_dir=getattr(args, "output", "./output"),
+                safety_gate=SafetyGate(confirm_irreversible=True),
+                adapter=adapter,
+            )
+        else:
+            result = runner.run_mission(mission, ctx)
+        print("═" * 60)
+        print(f"{'✅' if result['status'] == 'completed' else '⚠️'} Batch {result['status']}")
+        print(f"   Completed: {result['completed']}/{result['total_jobs']}")
+        print(f"   Failed: {result['failed']}")
+        print(f"   Mission ID: {result['mission_id']}")
+        print("═" * 60)
+        return 0 if result["status"] == "completed" else 1
+    finally:
+        if adapter:
+            adapter.close()
+        elif browser:
+            browser.close()
+        runner.close()
+
+
+def cmd_mission(args: argparse.Namespace) -> int:
+    from core.state.sqlite_store import SQLiteStateStore
+
+    store = SQLiteStateStore("data/datr_state.db")
+    mc = getattr(args, "mission_command", None)
+
+    if mc == "list":
+        # List all missions from DB
+        conn = store._conn
+        rows = conn.execute("SELECT * FROM missions ORDER BY created_at DESC LIMIT 20").fetchall()
+        print("═" * 60)
+        print(f"📋 MISSIONS ({len(rows)} found)")
+        print("═" * 60)
+        for r in rows:
+            print(f"  {r['mission_id']} │ {r['name']:<30} │ {r['status']:<10} │ {r['created_at']}")
+        store.close()
+        return 0
+
+    if mc == "status":
+        summary = store.get_mission_summary(args.mission_id)
+        print("═" * 60)
+        print(f"📊 MISSION STATUS: {summary.get('mission_id', 'N/A')}")
+        print(f"   Name: {summary.get('name', 'N/A')}")
+        print(f"   Status: {summary.get('status', 'N/A')}")
+        print(f"   Total Jobs: {summary.get('total_jobs', 0)}")
+        print(f"   Completed: {summary.get('completed', 0)}")
+        print(f"   Failed: {summary.get('failed', 0)}")
+        print(f"   Pending: {summary.get('pending', 0)}")
+        print(f"   Running: {summary.get('running', 0)}")
+        print("═" * 60)
+        store.close()
+        return 0
+
+    if mc == "events":
+        events = store.get_events(args.mission_id, since=getattr(args, "since", None))
+        print("═" * 60)
+        print(f"📜 EVENTS for {args.mission_id} ({len(events)} events)")
+        print("═" * 60)
+        for e in events:
+            step = f" [{e.step_id}]" if e.step_id else ""
+            print(f"  {e.timestamp} │ {e.event_type:<25}{step} │ {json.dumps(e.payload)[:60]}")
+        store.close()
+        return 0
+
+    if mc == "abort":
+        store.update_mission_status(args.mission_id, "aborted")
+        print(f"⛔ Mission {args.mission_id} aborted")
+        store.close()
+        return 0
+
+    if mc == "resume":
+        from core.browser import UniversalBrowser
+        from core.engine.mission_runner import MissionRunner
+        from core.notifications.notifier import CompositeNotifier
+        from core.policy.safety_gate import SafetyGate
+        from core.runtime.context import ExecutionContext
+
+        print(f"▶️  Resuming mission {args.mission_id}")
+        store._conn.execute(
+            "UPDATE jobs SET status = 'pending', claimed_by = NULL, lease_until = NULL WHERE mission_id = ? AND status IN ('failed', 'interrupted')",
+            (args.mission_id,),
+        )
+        store._conn.commit()
+        loaded = store.load_mission_object(args.mission_id)
+        if not loaded or not loaded.workflow.steps:
+            store.update_mission_status(args.mission_id, "pending")
+            print("   Legacy mission lacks persisted workflow steps; jobs reset to pending.")
+            store.close()
+            return 0
+
+        raw_b = getattr(args, "browser", "chrome") or "chrome"
+        b_choice = "edge" if raw_b == "msedge" else raw_b
+        acc_choice = getattr(args, "account", "default") or "default"
+        iso_choice = bool(getattr(args, "isolated", False))
+        hl_choice = bool(getattr(args, "headless", False))
+        runner = MissionRunner(store=store, notifier=CompositeNotifier())
+        adapter = None
+        browser = None
+        registry.discover_all()
+        if registry.is_registered(loaded.workflow.app_id):
+            adapter = registry.get_bot(
+                loaded.workflow.app_id,
+                browser_name=b_choice,
+                account_name=acc_choice,
+                shared_profile=not iso_choice,
+                isolated=iso_choice,
+                headless=hl_choice,
+            )
+            page = adapter.start()
+        else:
+            browser = UniversalBrowser(
+                app_id=loaded.workflow.app_id,
+                browser_name=b_choice,
+                account_name=acc_choice,
+                shared_profile=not iso_choice,
+                isolated=iso_choice,
+                headless=hl_choice,
+            )
+            page = browser.start()
+        try:
+            ctx = ExecutionContext(
+                page=page,
+                app_id=loaded.workflow.app_id,
+                variables=loaded.workflow.variables,
+                metadata={
+                    "adapter": adapter,
+                    "enforce_rate_limit": True,
+                    "safety_gate": SafetyGate(confirm_irreversible=True),
+                } if adapter else {
+                    "enforce_rate_limit": True,
+                    "safety_gate": SafetyGate(confirm_irreversible=True),
+                },
+            )
+            result = runner.resume(args.mission_id, ctx)
+            print(json.dumps(result, indent=2))
+            return 0 if result.get("status") == "completed" else 1
+        finally:
+            if adapter is not None:
+                adapter.close()
+            elif browser is not None:
+                browser.close()
+            runner.close()
+
+    print(" Unknown mission subcommand. Use: list, status, events, resume, abort", file=sys.stderr)
+    store.close()
+    return 1
+
+
+def cmd_unified(args: argparse.Namespace) -> int:
+    from core.browser import UniversalBrowser
+    from core.desktop import DesktopSafetyGate
+    from core.engine.unified_orchestrator import UnifiedOrchestrator
+    from core.notifications.notifier import CompositeNotifier
+    from core.policy.safety_gate import SafetyGate
+
+    spec = UnifiedOrchestrator.from_yaml(args.workflow)
+    needs_web = any(str(s.get("kind") or ("desktop" if "window" in s else "web")).lower() == "web" for s in spec.get("steps", []))
+    browser = None
+    page = None
+    try:
+        if needs_web:
+            browser = UniversalBrowser(
+                app_id="unified",
+                browser_name="chrome",
+                account_name=getattr(args, "account", "default") or "default",
+                headless=bool(getattr(args, "headless", False)),
+            )
+            page = browser.start()
+        orch = UnifiedOrchestrator(
+            web_safety_gate=SafetyGate(confirm_irreversible=True),
+            desktop_safety_gate=DesktopSafetyGate(confirm_irreversible=True),
+            notifier=CompositeNotifier(),
+            output_dir=getattr(args, "output", "./output"),
+            operator_approved=bool(getattr(args, "yes", False)),
+        )
+        res = orch.run(spec, page=page)
+        print(json.dumps(res.__dict__, indent=2, default=str))
+        return 0 if res.success else 1
+    finally:
+        if browser is not None:
+            browser.close()
+
+

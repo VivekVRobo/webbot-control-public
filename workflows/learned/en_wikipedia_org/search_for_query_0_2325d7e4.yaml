@@ -1,0 +1,18 @@
+name: search_for_query_0_2325d7e4
+app: en_wikipedia_org
+variables:
+  start_url: https://en.wikipedia.org/wiki/Main_Page
+steps:
+- id: nav_start
+  navigate: https://en.wikipedia.org/wiki/Main_Page
+  completion:
+    conditions:
+    - strategy: navigation
+- id: step_01_search
+  type:
+    field: '#searchInput'
+    text: '{query_0}'
+    submit: true
+  metadata:
+    intent: search Playwright software
+    target_name: search

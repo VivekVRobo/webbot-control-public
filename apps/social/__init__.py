@@ -1,0 +1,3 @@
+"""
+Social category apps package
+"""

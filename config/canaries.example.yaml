@@ -1,0 +1,32 @@
+# Copy to config/canaries.yaml (gitignored) and customize for your signed-in account(s).
+# Optional `actions` must be strictly read-only checks (e.g. list_files, search).
+canaries:
+  - app_id: gmail
+    account: default
+    headless: true
+    wait_seconds: 25
+    enabled: false
+
+  - app_id: claude
+    account: default
+    headless: false  # Cloudflare-gated when headless
+    wait_seconds: 30
+    enabled: false
+
+  - app_id: google_drive
+    account: default
+    headless: true
+    wait_seconds: 25
+    enabled: false
+    actions:
+      - action: list_files
+
+  - app_id: wikipedia
+    account: default
+    headless: true
+    wait_seconds: 15
+    enabled: true
+    actions:
+      - action: search
+        kwargs:
+          query: "Python programming language"
