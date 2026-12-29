@@ -45,12 +45,7 @@ jobs:
           print(f'Verified {len(apps)} apps cleanly (1:1 caps & policies)')
           "
       - name: Run deterministic test suite (Tier A)
-        run: |
-          pytest -m "not live_public and not live_canary and not live_desktop" \
-            --ignore=tests/test_131_apps_30_complex_tasks.py \
-            --ignore=tests/test_all_131_apps_deep_reasoning.py \
-            --ignore=tests/test_massive_fleet_60_tests_per_app.py \
-            --durations=15 -q
+        run: pytest -m "not live_public and not live_canary and not live_desktop" --ignore=tests/test_131_apps_30_complex_tasks.py --ignore=tests/test_all_131_apps_deep_reasoning.py --ignore=tests/test_massive_fleet_60_tests_per_app.py --durations=15 -q
 
   macos-smoke:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
