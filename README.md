@@ -10,13 +10,20 @@ Local-first, self-healing web application automation runtime powered by Playwrig
 
 ---
 
-## 3-Command Quickstart
+## Quickstart (Fresh PC)
 
 ```bash
+git clone https://github.com/VivekVRobo/webbot-control-public.git
+cd webbot-control-public
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev,ui]" httpx
 python -m playwright install chromium
+# Linux only: python -m playwright install-deps chromium
 python bot.py list
 ```
+
+Need full Windows/macOS/Linux setup, login/profile flow, env vars, or troubleshooting? See **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** and **[.env.example](.env.example)**.
 
 Useful next commands:
 
@@ -74,7 +81,7 @@ webbot-control/
 │   ├── engine/            # Action chains, workflow compiler, mission runner, unified orchestrator
 │   ├── learning/          # Trajectory logging, bandit selection, eval-gated policy evolution
 │   ├── locators/          # Multi-tier fallback locators & structural fingerprinting
-│   ├── mcp/               # Stdio JSON-RPC MCP server
+│   ├── server/            # Local FastAPI dashboard (dashboard.py) & stdio MCP server (mcp_server.py)
 │   ├── notifications/     # Windows toast, webhook (httpx), opt-in Telegram relay hooks
 │   ├── policy/            # Rate limiter, SafetyGate, detect-and-pause ChallengeDetector
 │   ├── repair/            # Sandboxed branch-gated code-repair workbench
@@ -84,6 +91,7 @@ webbot-control/
 │   └── stealth/           # Paced input & basic Playwright session consistency helpers
 ├── chatgpt/               # Dedicated multi-capability ChatGPT engine & CLI
 ├── config/                # canaries.example.yaml (copy to gitignored canaries.yaml)
+├── docs/                  # USER_GUIDE.md & archived roadmap notes
 ├── scripts/               # Canary audit & benchmark utilities
 ├── workflows/             # YAML templates + public-site learned workflow recipes
 └── tests/                 # Unit, contract, adversarial, and opt-in live benchmark suites
@@ -102,7 +110,7 @@ webbot-control/
 pip install -e ".[llm]"      # openai, google-genai, httpx
 pip install -e ".[ui]"       # fastapi, uvicorn, rich, typer (dashboard & CLI UX)
 pip install -e ".[desktop]"  # pywinauto (Windows only)
-pip install -e ".[dev]"      # pytest, pytest-asyncio, ruff
+pip install -e ".[dev]"      # pytest, pytest-asyncio, ruff, httpx2
 ```
 
 ---
@@ -129,11 +137,8 @@ pip install -e ".[dev]"      # pytest, pytest-asyncio, ruff
 ## Running Tests
 
 ```bash
-# Deterministic CI test suite (Tier A — no live logins or external network needed)
-pytest -m "not live_public and not live_canary and not live_desktop" \
-  --ignore=tests/test_131_apps_30_complex_tasks.py \
-  --ignore=tests/test_all_131_apps_deep_reasoning.py \
-  --ignore=tests/test_massive_fleet_60_tests_per_app.py -q
+# Deterministic CI test suite (Tier A — single line works in PowerShell, bash, and zsh)
+pytest -m "not live_public and not live_canary and not live_desktop" --ignore=tests/test_131_apps_30_complex_tasks.py --ignore=tests/test_all_131_apps_deep_reasoning.py --ignore=tests/test_massive_fleet_60_tests_per_app.py -q
 
 # Opt-in live public perception smoke suite (Tier B)
 pytest -m live_public -v

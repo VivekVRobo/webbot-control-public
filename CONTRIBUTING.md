@@ -20,11 +20,8 @@ python -m playwright install chromium
 ### Verify Your Changes
 
 ```bash
-# Deterministic Tier A suite (matches CI)
-pytest -m "not live_public and not live_canary and not live_desktop" \
-  --ignore=tests/test_131_apps_30_complex_tasks.py \
-  --ignore=tests/test_all_131_apps_deep_reasoning.py \
-  --ignore=tests/test_massive_fleet_60_tests_per_app.py -q
+# Deterministic Tier A suite (matches CI; single line works in PowerShell, bash, and zsh)
+pytest -m "not live_public and not live_canary and not live_desktop" --ignore=tests/test_131_apps_30_complex_tasks.py --ignore=tests/test_all_131_apps_deep_reasoning.py --ignore=tests/test_massive_fleet_60_tests_per_app.py -q
 
 # Lint (enforced in CI — zero unapproved findings)
 ruff check .
