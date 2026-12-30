@@ -339,3 +339,45 @@ def drag_and_drop(
     target_locator.scroll_into_view_if_needed(timeout=2000)
     source_locator.drag_to(target_locator, timeout=timeout_ms)
     return {"dragged": True}
+
+
+def capture_media_artifact(
+    page: Page,
+    image_locator: Locator,
+    *,
+    item_id: str,
+    output_dir: str | Path = "./output",
+    min_bytes: int = 1024,
+    expected_ratio: float | None = None,
+    ratio_tolerance: float = 0.08,
+) -> dict[str, Any]:
+    """Capture and validate a full-resolution image via core.media (4-tier + atomic promote/quarantine)."""
+    import hashlib
+
+    from core.media import MediaAcquisitionManager, MediaValidationError, validate_media_artifact
+
+    content_hash = hashlib.sha256(item_id.encode("utf-8")).hexdigest()[:16]
+    mgr = MediaAcquisitionManager(output_dir=output_dir, min_bytes=min_bytes)
+    tmp_path, method = mgr.acquire(page, image_locator, item_id, content_hash)
+    try:
+        meta = validate_media_artifact(
+            tmp_path,
+            min_bytes=min_bytes,
+            expected_ratio=expected_ratio,
+            ratio_tolerance=ratio_tolerance,
+            acquisition_method=method,
+        )
+    except MediaValidationError as exc:
+        q_path = mgr.quarantine(tmp_path, str(exc))
+        return {"captured": False, "quarantined_to": str(q_path), "error": str(exc)}
+    final_path = mgr.promote(tmp_path, item_id, meta.sha256, meta.extension)
+    return {
+        "captured": True,
+        "path": str(final_path),
+        "method": meta.acquisition_method,
+        "sha256": meta.sha256,
+        "width": meta.width,
+        "height": meta.height,
+        "byte_size": meta.byte_size,
+        "mime_type": meta.mime_type,
+    }

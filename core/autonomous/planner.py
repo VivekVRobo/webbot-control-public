@@ -52,6 +52,8 @@ class PlanRunResult:
     screenshot_path: str = ""
     failure_app_id: str = ""
     failure_stamp: str = ""
+    site_profile: dict[str, Any] | None = None
+    playbooks: list[str] = field(default_factory=list)
 
 
 def split_goal_steps(goal: str) -> list[str]:
@@ -136,8 +138,17 @@ class AutonomousPlanner:
             except DOM_PROBE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
 
+        from core.archetypes.playbooks import merge_playbooks
+        from core.archetypes.profiler import profile_page
         from core.locators.knowledge_store import normalize_route
         from core.policy.challenge_detector import detect_page_challenge
+
+        site_prof = profile_page(active_page)
+        directives = merge_playbooks(site_prof)
+        site_prof_dict = site_prof.to_dict()
+        site_prof_dict["directives"] = directives.to_dict()
+        for warn in directives.warnings:
+            log.info("PLAYBOOK_HINT domain=%s hint=%s", site_prof.domain, warn)
 
         ep_id = ""
         ai_calls = 0
@@ -184,6 +195,8 @@ class AutonomousPlanner:
                     screenshot_path=ch.screenshot_path,
                     failure_app_id=ch.failure_app_id,
                     failure_stamp=ch.failure_stamp,
+                    site_profile=site_prof_dict,
+                    playbooks=list(directives.playbooks),
                 )
 
             if self.planner_provider is not None:
@@ -196,6 +209,7 @@ class AutonomousPlanner:
                     return PlanRunResult(
                         success=True, goal=goal, status="completed",
                         steps=history, extracted_data=extracted_data, final_url=active_page.url,
+                        site_profile=site_prof_dict, playbooks=list(directives.playbooks),
                     )
                 if proposal.navigate_url:
                     nav_dec = self.safety_gate.check_url(proposal.navigate_url)
@@ -226,8 +240,13 @@ class AutonomousPlanner:
                         goal=goal,
                         status="completed" if final_ok else "failed",
                         steps=history, extracted_data=extracted_data, final_url=active_page.url,
+                        site_profile=site_prof_dict, playbooks=list(directives.playbooks),
                     )
                 instruction = planned_queue.pop(0)
+
+            # Enrich bare 'extract' / 'scrape' using the active playbook's preferred kind
+            if instruction.strip().lower() in ("extract", "scrape") and directives.preferred_extract_kind != "auto":
+                instruction = f"extract {directives.preferred_extract_kind}"
 
             if not instruction:
                 reason = proposal.reason or "Empty planner instruction"
@@ -358,7 +377,8 @@ class AutonomousPlanner:
             if res.success and planned_queue and (res.data.get("url_changed") or res.action == "search"):
                 try:
                     from core.autonomous.stability import wait_for_dom_stable
-                    wait_for_dom_stable(active_page, timeout_ms=max(1500, step_pol.nav_settle_ms + 2000), quiet_ms=min(1000, step_pol.nav_settle_ms))
+                    settle_ms = step_pol.nav_settle_ms + directives.nav_settle_bonus_ms
+                    wait_for_dom_stable(active_page, timeout_ms=max(1500, settle_ms + 2000), quiet_ms=min(1000, max(200, settle_ms)))
                 except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
             if res.data.get("extracted"):
@@ -423,10 +443,12 @@ class AutonomousPlanner:
                     return PlanRunResult(
                         success=False, goal=goal, status="failed",
                         steps=history, extracted_data=extracted_data, final_url=active_page.url, error=res.error or "Step failed",
+                        site_profile=site_prof_dict, playbooks=list(directives.playbooks),
                     )
 
         _finish_ep("budget_exhausted")
         return PlanRunResult(
             success=False, goal=goal, status="budget_exhausted",
             steps=history, extracted_data=extracted_data, final_url=active_page.url, error=f"Exceeded max_steps={self.max_steps}",
+            site_profile=site_prof_dict, playbooks=list(directives.playbooks),
         )

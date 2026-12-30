@@ -551,3 +551,79 @@ def cmd_unified(args: argparse.Namespace) -> int:
             browser.close()
 
 
+
+def cmd_campaign(args: argparse.Namespace) -> int:
+    """Run or dry-run a universal resumable campaign over DATR SQLiteStateStore + SafetyGate."""
+    from core.browser import UniversalBrowser
+    from core.engine.campaign_runner import CampaignRunner, load_campaign_manifest
+    from core.policy.safety_gate import SafetyGate
+    from core.state.sqlite_store import SQLiteStateStore
+
+    try:
+        jobs = load_campaign_manifest(
+            args.manifest,
+            default_url=getattr(args, "url", "") or "",
+            goal_template=getattr(args, "goal_template", "") or "",
+            limit=int(getattr(args, "count", 0) or 0),
+        )
+    except (FileNotFoundError, ValueError, KeyError, json.JSONDecodeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    if not jobs:
+        print("ERROR: Campaign manifest contains zero jobs.", file=sys.stderr)
+        return 2
+
+    store = SQLiteStateStore(getattr(args, "db_path", "data/datr_state.db"))
+    gate = SafetyGate(confirm_irreversible=True, dry_run=bool(getattr(args, "dry_run", False)))
+    runner = CampaignRunner(
+        store,
+        safety_gate=gate,
+        dedup_enabled=bool(getattr(args, "dedup", False)),
+        max_per_session=int(getattr(args, "max_per_session", 15)),
+        inter_job_delay_s=float(getattr(args, "delay", 0.0) or 0.0),
+        output_dir=getattr(args, "output_dir", "./output/campaign"),
+    )
+    app_id = getattr(args, "app", "") or "universal"
+    mission_id = getattr(args, "mission_id", "") or ""
+    try:
+        if getattr(args, "dry_run", False):
+            summary = runner.dry_run_validate(mission_id or "dry_run", jobs)
+            print(json.dumps(summary.to_dict(), indent=2))
+            return 0
+
+        mid = runner.create_or_resume_mission(
+            f"campaign_{app_id}",
+            jobs,
+            mission_id=mission_id if getattr(args, "resume", False) else "",
+            app_id=app_id,
+            retry_failed=bool(getattr(args, "retry_failed", False)),
+        )
+        raw_b = getattr(args, "browser", None) or "chrome"
+        b_choice = "edge" if raw_b == "msedge" else raw_b
+        headless = False if getattr(args, "headed", False) else bool(getattr(args, "headless", True))
+        browser = UniversalBrowser(
+            app_id=app_id,
+            browser_name=b_choice,
+            account_name=getattr(args, "account", "default") or "default",
+            headless=headless,
+        )
+        browser.start()
+        try:
+            ctx = browser.context
+            if ctx is None:
+                print("ERROR: Browser context failed to initialize.", file=sys.stderr)
+                return 1
+            summary = runner.run(
+                mission_id=mid,
+                page_factory=ctx.new_page,
+                page_closer=lambda pg: pg.close(),
+                app_id=app_id,
+                enforce_rate_limit=(app_id != "universal"),
+            )
+            print(json.dumps(summary.to_dict(), indent=2))
+            return 0 if summary.status == "completed" else 1
+        finally:
+            browser.close()
+    finally:
+        store.close()

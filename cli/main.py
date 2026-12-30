@@ -18,6 +18,7 @@ HANDLERS = {
     "chain": workflows.cmd_chain,
     "workflow": workflows.cmd_workflow,
     "batch": workflows.cmd_batch,
+    "campaign": workflows.cmd_campaign,
     "mission": workflows.cmd_mission,
     "unified": workflows.cmd_unified,
     "inspect": autonomous.cmd_inspect,

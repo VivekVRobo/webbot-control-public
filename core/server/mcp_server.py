@@ -169,6 +169,7 @@ class WebBotMCPServer:
                     "url": snap.url,
                     "title": snap.title,
                     "element_count": len(snap.elements),
+                    "site_profile": snap.site_profile,
                     "elements": [{"ref": e.ref, "role": e.role, "name": e.name, "container": e.container} for e in snap.elements[:50]],
                     "aria_snapshot": snap.aria_snapshot[:4000],
                 }
@@ -191,6 +192,8 @@ class WebBotMCPServer:
                     "success": res.success,
                     "status": res.status,
                     "final_url": res.final_url,
+                    "playbooks": res.playbooks,
+                    "site_profile": res.site_profile,
                     "steps": res.steps,
                     "error": res.error,
                 }

@@ -73,6 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_p.add_argument("url", help="Target website URL to inspect")
     inspect_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
     inspect_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
+    inspect_p.add_argument("--profile-only", action="store_true", help="Print detected composable SiteProfile & active playbooks as JSON")
 
     # 7. auto: bot auto <url> "<instruction>"
     auto_p = sub.add_parser("auto", help="Execute an autonomous instruction on any arbitrary website")
@@ -125,6 +126,26 @@ def build_parser() -> argparse.ArgumentParser:
     batch_p.add_argument("--account", default="default", help="Account profile (default: 'default', e.g. 'share1', 'share2')")
     batch_p.add_argument("--output", default="./output", help="Output directory")
     batch_p.add_argument("--failure-budget", type=int, default=5, help="Max consecutive failures before abort")
+
+    camp_p = sub.add_parser("campaign", help="Run a resumable batch campaign across any URL or registered app (reuses MissionRunner/RateLimiter/SafetyGate)")
+    camp_p.add_argument("--manifest", required=True, help="Input manifest file (JSON, JSONL, or CSV)")
+    camp_p.add_argument("--url", default="", help="Default target URL if manifest rows omit 'url'")
+    camp_p.add_argument("--goal-template", default="", help="Optional goal template formatted with row fields (e.g. 'search {query}; then extract')")
+    camp_p.add_argument("--app", default="", help="Optional registered app_id (for AppCapabilities + RateLimiter policy)")
+    camp_p.add_argument("--count", type=int, default=0, help="Maximum jobs to process (0 = all)")
+    camp_p.add_argument("--resume", action="store_true", help="Resume an existing campaign by --mission-id")
+    camp_p.add_argument("--mission-id", default="", help="Mission ID to resume")
+    camp_p.add_argument("--retry-failed", action="store_true", help="Include failed jobs when resuming")
+    camp_p.add_argument("--delay", type=float, default=0.0, help="Extra inter-job delay seconds")
+    camp_p.add_argument("--max-per-session", type=int, default=15, help="Rotate browser tab every N jobs to reduce chat/DOM drift (0 = disable)")
+    camp_p.add_argument("--dedup", action="store_true", help="Skip duplicate media artifacts via SHA-256 + perceptual aHash")
+    camp_p.add_argument("--dry-run", action="store_true", help="Validate manifest, safety gates, and plan without launching a browser")
+    camp_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    camp_p.add_argument("--account", default="default", help="Account profile name")
+    camp_p.add_argument("--headless", action="store_true", default=True, help="Run headless (default)")
+    camp_p.add_argument("--headed", action="store_true", help="Run visibly (overrides --headless)")
+    camp_p.add_argument("--output-dir", default="./output/campaign", help="Output directory for artifacts and summary")
+    camp_p.add_argument("--db-path", default="data/datr_state.db", help="Shared DATR SQLite state DB path")
 
     # 11. mission: bot mission <subcommand> <mission_id>
     msn_p = sub.add_parser("mission", help="Manage running or completed missions")

@@ -48,6 +48,7 @@ class PageSnapshot:
     password_boxes: list[dict[str, float]] = field(default_factory=list)
     active_dialogs: int = 0
     error_banners: list[str] = field(default_factory=list)
+    site_profile: dict[str, Any] | None = None
 
     def by_ref(self, ref: str) -> PerceivedElement | None:
         for el in self.elements:
@@ -304,6 +305,7 @@ class PagePerceiver:
         include_aria_snapshot: bool = True,
         include_frames: bool = True,
         include_screenshot: bool = False,
+        include_site_profile: bool = True,
         max_elements: int = 200,
     ) -> PageSnapshot:
         url = ""
@@ -409,7 +411,7 @@ class PagePerceiver:
             except PLAYWRIGHT_IO_ERRORS as exc:
                 log.debug("PERCEPTION_SCREENSHOT_FAILED error=%r", exc)
 
-        return PageSnapshot(
+        snap = PageSnapshot(
             url=url,
             domain=domain,
             title=title,
@@ -419,6 +421,13 @@ class PagePerceiver:
             active_dialogs=active_dialogs,
             error_banners=error_banners,
         )
+        if include_site_profile:
+            try:
+                from core.archetypes.profiler import profile_page
+                snap.site_profile = profile_page(page, snapshot=snap).to_dict()
+            except DOM_PROBE_ERRORS as exc:
+                log.debug("PERCEPTION_PROFILE_FAILED error=%r", exc)
+        return snap
 
     @staticmethod
     def resolve_locator(page: Page, el: PerceivedElement) -> Locator:

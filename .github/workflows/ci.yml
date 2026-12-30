@@ -49,8 +49,8 @@ jobs:
       - name: Run deterministic test suite (Tier A + coverage on ubuntu/3.13)
         if: runner.os == 'Linux' && matrix.python-version == '3.13'
         run: |
-          pytest -m "not live_public and not live_canary and not live_desktop" --ignore=tests/test_131_apps_30_complex_tasks.py --ignore=tests/test_all_131_apps_deep_reasoning.py --ignore=tests/test_massive_fleet_60_tests_per_app.py --cov=core/security --cov=core/policy --cov=core/runtime --cov=cli --cov-report=term-missing --durations=15 -q
-          coverage report --include="core/security/*,core/policy/*,core/runtime/*" --fail-under=80
+          pytest -m "not live_public and not live_canary and not live_desktop" --ignore=tests/test_131_apps_30_complex_tasks.py --ignore=tests/test_all_131_apps_deep_reasoning.py --ignore=tests/test_massive_fleet_60_tests_per_app.py --cov=core/security --cov=core/policy --cov=core/runtime --cov=core/archetypes --cov=core/media --cov=cli --cov-report=term-missing --durations=15 -q
+          coverage report --include="core/security/*,core/policy/*,core/runtime/*,core/archetypes/*,core/media/*" --fail-under=80
       - name: Run deterministic test suite (Tier A)
         if: "!(runner.os == 'Linux' && matrix.python-version == '3.13')"
         run: pytest -m "not live_public and not live_canary and not live_desktop" --ignore=tests/test_131_apps_30_complex_tasks.py --ignore=tests/test_all_131_apps_deep_reasoning.py --ignore=tests/test_massive_fleet_60_tests_per_app.py --durations=15 -q
