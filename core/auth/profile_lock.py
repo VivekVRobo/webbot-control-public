@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -118,20 +119,20 @@ class ProfileLock:
 
     @staticmethod
     def _lock_file(fh: IO[str]) -> None:
-        if os.name == "nt":
+        if sys.platform == "win32":
             import msvcrt
             fh.seek(0)
             msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[attr-defined]
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     @staticmethod
     def _unlock_file(fh: IO[str]) -> None:
-        if os.name == "nt":
+        if sys.platform == "win32":
             import msvcrt
             fh.seek(0)
             msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
         else:
             import fcntl
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)  # type: ignore[attr-defined]
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)

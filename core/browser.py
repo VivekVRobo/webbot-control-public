@@ -133,7 +133,10 @@ def launch_native_login(
     print("═" * 70)
 
     try:
-        creationflags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if sys.platform == "win32" else 0
+        if sys.platform == "win32":
+            creationflags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            creationflags = 0
         proc = subprocess.Popen(cmd, creationflags=creationflags)
     except (OSError, subprocess.SubprocessError) as exc:
         print(f"❌ Failed to launch native browser: {exc}", file=sys.stderr)
