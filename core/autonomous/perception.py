@@ -49,6 +49,8 @@ class PageSnapshot:
     active_dialogs: int = 0
     error_banners: list[str] = field(default_factory=list)
     site_profile: dict[str, Any] | None = None
+    lang: str = ""
+    is_rtl: bool = False
 
     def by_ref(self, ref: str) -> PerceivedElement | None:
         for el in self.elements:
@@ -424,7 +426,9 @@ class PagePerceiver:
         if include_site_profile:
             try:
                 from core.archetypes.profiler import profile_page
-                snap.site_profile = profile_page(page, snapshot=snap).to_dict()
+                profile = profile_page(page, snapshot=snap)
+                snap.site_profile = profile.to_dict()
+                snap.lang, snap.is_rtl = profile.lang, profile.is_rtl
             except DOM_PROBE_ERRORS as exc:
                 log.debug("PERCEPTION_PROFILE_FAILED error=%r", exc)
         return snap

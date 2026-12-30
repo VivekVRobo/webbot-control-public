@@ -441,6 +441,11 @@ class AutonomousPlanner:
                     wait_for_dom_stable(active_page, timeout_ms=max(1500, settle_ms + 2000), quiet_ms=min(1000, max(200, settle_ms)))
                 except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
+            if res.action == "scroll_collect" and str(res.error).startswith("paused"):
+                _finish_ep(str(res.error))
+                return PlanRunResult(False, goal, str(res.error), steps=history, final_url=active_page.url,
+                                     error="Challenge during scroll", site_profile=site_prof_dict,
+                                     playbooks=list(directives.playbooks))
             if res.success and res.data.get("download"):
                 extracted_data.append(res.data["download"])
             if res.data.get("extracted"):

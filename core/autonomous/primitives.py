@@ -21,6 +21,21 @@ def extract_structured(
     output_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Extracts structured tables, lists, links, or main text from any webpage."""
+    if kind == "api_json":
+        from core.autonomous.network_sniffer import NetworkSniffer
+        from core.engine.completion import CompletionEngine
+        from core.runtime.contracts import CompletionCondition, CompletionPolicy
+        observer = NetworkSniffer.current(page)
+        if not observer:
+            raise ValueError("Use --observe-json /PATH to opt in before navigation")
+        policy = CompletionPolicy(conditions=[CompletionCondition("api_json_received")], timeout_seconds=4)
+        if not CompletionEngine(page, observe_downloads=False).await_completion(policy):
+            raise ValueError("No permitted JSON response was observed")
+        records = observer.records()
+        if not records:
+            raise ValueError("Page changed before JSON extraction")
+        return {"kind": kind, "responses": records[-max_items:], "item_count": len(records[-max_items:])}
+
     data = page.evaluate(
         """({kind, maxItems, listMode}) => {
             function extractTables() {
@@ -141,6 +156,87 @@ def scroll_page(
     )
 
 
+_SCROLL_ROOT = """
+const candidates = '[role="feed"], [role="listbox"], [role="grid"], [role="list"], [data-virtualized], [data-infinite-scroll]';
+const root = container ? document.querySelector(container) :
+    Array.from(document.querySelectorAll(candidates)).find(el => el.clientHeight && el.scrollHeight > el.clientHeight)
+    || document.scrollingElement;
+"""
+
+
+def scroll_collect(
+    page: Page, *, max_items: int = 100, max_steps: int = 40,
+    container: str = "", item_selector: str = "", settle_ms: int = 150,
+) -> dict[str, Any]:
+    """Read a bounded series of overlapping viewports, including recycled virtual rows."""
+    from core.policy.challenge_detector import detect_page_challenge
+
+    if not (1 <= max_items <= 1000 and 1 <= max_steps <= 100 and 0 <= settle_ms <= 2000):
+        raise ValueError("Invalid scroll limits")
+    items: list[str] = []
+    seen: set[str] = set()
+    stalled = 0
+    reason = "step_limit"
+    visits = 0
+    for step in range(max_steps):
+        challenge = detect_page_challenge(page)
+        if challenge.detected:
+            reason = challenge.pause_state
+            break
+        snap = page.evaluate(
+            r"""({container, selector, limit}) => {
+            """ + _SCROLL_ROOT + r"""
+                if (!root) return null;
+                const rows = root.querySelectorAll(selector ||
+                    '[role="listitem"], [role="option"], [role="row"], [data-index], article, li, tbody tr');
+                const entries = [];
+                for (const row of rows) {
+                    if (row.closest('nav,footer,header,[role="navigation"]') || !row.getClientRects().length) continue;
+                    if (row.querySelector('[role="columnheader"]')) continue;
+                    const text = (row.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 2048);
+                    if (!text) continue;
+                    const key = row.getAttribute('data-id') || row.getAttribute('data-key') ||
+                        row.getAttribute('aria-rowindex') || row.getAttribute('aria-posinset') ||
+                        row.getAttribute('data-index') || row.querySelector('a[href]')?.href || text;
+                    entries.push([key, text]);
+                    if (entries.length >= limit) break;
+                }
+                return {entries,
+                    atEnd: root.scrollTop + root.clientHeight >= root.scrollHeight - 1};
+            }""",
+            {"container": container, "selector": item_selector, "limit": max_items},
+        )
+        if snap is None:
+            raise ValueError("Scroll container not found")
+        visits += 1
+        before = len(items)
+        for key, text in snap["entries"]:
+            if key not in seen:
+                seen.add(key)
+                items.append(text)
+                if len(items) == max_items:
+                    break
+        if len(items) == max_items:
+            reason = "item_limit"
+            break
+        if snap["atEnd"] and len(items) == before:
+            stalled += 1
+            if stalled >= 3:
+                reason = "idle"
+                break
+        else:
+            stalled = 0
+        if step + 1 < max_steps:
+            page.evaluate(
+                """container => {
+                """ + _SCROLL_ROOT + """
+                    if (root) root.scrollBy({top: Math.max(1, Math.floor(root.clientHeight * 0.8)), behavior: 'instant'});
+                }""", container)
+            page.wait_for_timeout(settle_ms)
+    return {"kind": "scroll_collect", "items": items, "item_count": len(items),
+            "viewports": visits, "stop_reason": reason}
+
+
 def paginate_and_extract(
     page: Page,
     *,
@@ -182,9 +278,9 @@ def paginate_and_extract(
         advanced = False
         for candidate in (next_label, "Next", "More", "Load more", "Show more"):
             for loc_fn in (
+                lambda: page.locator("a[rel~='next'], button[rel~='next'], a.morelink, li.next a").first,
                 lambda c=candidate: page.get_by_role("button", name=c, exact=False).first,
                 lambda c=candidate: page.get_by_role("link", name=c, exact=False).first,
-                lambda c=candidate: page.locator("a.morelink, a[rel='next'], li.next a").first,
             ):
                 try:
                     loc = loc_fn()

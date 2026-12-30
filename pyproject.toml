@@ -70,7 +70,23 @@ select = [
 python_version = "3.11"
 ignore_missing_imports = true
 warn_unused_ignores = true
-files = ["core/security", "core/policy", "core/runtime", "core/archetypes", "core/media", "cli", "core/engine/campaign_runner.py", "core/engine/completion.py", "core/autonomous/planner.py", "core/autonomous/plan_cache.py", "core/state/sqlite_store.py"]
+files = [
+    "core/security",
+    "core/policy",
+    "core/runtime",
+    "core/archetypes",
+    "core/media",
+    "cli",
+    "core/engine/campaign_runner.py",
+    "core/engine/completion.py",
+    "core/autonomous/network_sniffer.py",
+    "core/autonomous/actor.py",
+    "core/autonomous/primitives.py",
+    "core/autonomous/perception.py",
+    "core/autonomous/planner.py",
+    "core/autonomous/plan_cache.py",
+    "core/state/sqlite_store.py",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

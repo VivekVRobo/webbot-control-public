@@ -110,6 +110,9 @@ def cmd_auto(args: argparse.Namespace) -> int:
 
 
 def cmd_do(args: argparse.Namespace) -> int:
+    from contextlib import ExitStack
+
+    from core.autonomous.network_sniffer import NetworkSniffer
     from core.autonomous.plan_cache import PlanCache
     from core.autonomous.planner import AutonomousPlanner
     from core.autonomous.providers import (
@@ -137,7 +140,9 @@ def cmd_do(args: argparse.Namespace) -> int:
     )
     kb = KnowledgeStore()
     cache = PlanCache(kb)
-    no_cache = bool(getattr(args, "no_cache", False))
+    json_path = getattr(args, "observe_json", None)
+    no_cache = bool(getattr(args, "no_cache", False) or json_path)
+    observation = ExitStack()
     replan = bool(getattr(args, "replan", False))
     dry_run = bool(getattr(args, "dry_run", False))
     auto_yes = getattr(args, "yes", False)
@@ -201,7 +206,7 @@ def cmd_do(args: argparse.Namespace) -> int:
     planner_kind = getattr(args, "planner", "none")
     provider_kind = getattr(args, "provider", "none")
     planner_account = getattr(args, "planner_account", None)
-    no_learning = bool(getattr(args, "no_learning", False))
+    no_learning = bool(getattr(args, "no_learning", False) or json_path)
     traj_store = None
     bandit_policy = None
     policy_rt = None
@@ -229,6 +234,13 @@ def cmd_do(args: argparse.Namespace) -> int:
     try:
         page = browser.start()
 
+        if json_path:
+            try:
+                observation.enter_context(NetworkSniffer(page, args.url, json_path))
+            except ValueError as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+
         # 1. Fast zero-AI cache replay BEFORE lazily opening any planner tab
         if not no_cache and not replan:
             cached = cache.lookup(args.url, args.goal)
@@ -241,7 +253,7 @@ def cmd_do(args: argparse.Namespace) -> int:
                     safety_gate=gate,
                     output_dir=output_dir,
                 )
-                if replay_res.success or replay_res.status in ("paused_confirm", "paused_policy"):
+                if replay_res.success or replay_res.status.startswith("paused"):
                     if replay_res.status.startswith("paused"):
                         _notify_and_record_do_pause(replay_res.status, args.url, args.goal, replay_res.error or "")
                     if traj_store is not None:
@@ -342,7 +354,7 @@ def cmd_do(args: argparse.Namespace) -> int:
                 screenshot_path=getattr(res, "screenshot_path", ""),
             )
         saved_path = None
-        if res.success:
+        if res.success and not json_path:
             explicit_name = getattr(args, "save_workflow", None)
             if explicit_name:
                 saved_path = cache.save(args.url, args.goal, res.steps, name=explicit_name, allow_unsafe=True, planner_bot=helper_bot)
@@ -365,6 +377,7 @@ def cmd_do(args: argparse.Namespace) -> int:
             print(f"Crystallized workflow saved to: {saved_path}", file=sys.stderr)
         return 0 if res.success else 1
     finally:
+        observation.close()
         if planner_provider is not None and hasattr(planner_provider, "close"):
             planner_provider.close()
         if grounding_provider is not None and hasattr(grounding_provider, "close"):

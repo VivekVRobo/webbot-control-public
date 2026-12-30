@@ -188,12 +188,12 @@ class PlanCache:
                 "error": step_res.error or "",
             }
             history.append(entry)
-            if ok and isinstance(step_res.metadata.get("result"), dict) and step.action.type in ("extract", "scrape", "paginate"):
+            if ok and isinstance(step_res.metadata.get("result"), dict) and step.action.type in ("extract", "scrape", "paginate", "scroll_collect"):
                 extracted_data.append(step_res.metadata["result"])
             if not ok:
                 is_safety = bool(step_res.metadata.get("safety_blocked"))
                 status = (
-                    "paused_confirm" if step_res.state == StepState.PAUSED_CONFIRM
+                    step_res.state.value if step_res.state.value.startswith("paused")
                     else "paused_policy" if is_safety
                     else "failed"
                 )

@@ -19,6 +19,7 @@ from core.autonomous.primitives import (
     drag_and_drop,
     extract_structured,
     paginate_and_extract,
+    scroll_collect,
     scroll_page,
     upload_file,
 )
@@ -404,6 +405,26 @@ class AutonomousActor:
         lower = instr.lower()
         ext_strategy = str(getattr(policy, "extract_strategy", "auto") or "auto")
         list_mode = ext_strategy if ext_strategy in ("standard_list", "card_grid") else "auto"
+
+        if lower in ("extract api_json", "scrape api_json"):
+            try:
+                data = extract_structured(page, kind="api_json")
+            except ValueError as exc:
+                return BotResult(success=False, error=str(exc), action="extract")
+            return BotResult(success=True, action="extract", text="Observed JSON response",
+                             data={"extracted": data, "verification_signals": ["api_json_received"]})
+
+        collect = re.fullmatch(r"scroll[ _]collect(?:\s+(\d+))?", lower)
+        if collect:
+            try:
+                data = scroll_collect(page, max_items=int(collect.group(1) or 100))
+            except PLAYWRIGHT_IO_ERRORS as exc:
+                return BotResult(success=False, action="scroll_collect", error=str(exc))
+            blocked = data["stop_reason"].startswith("paused")
+            ok = data["item_count"] > 0 and not blocked
+            return BotResult(success=ok, action="scroll_collect",
+                             data={"extracted": data, "verification_signals": ["collected"] if ok else []},
+                             error=None if ok else data["stop_reason"])
 
         # 1. Scroll
         scroll_m = re.fullmatch(r"scroll(?:\s+(down|up|top|bottom))?(?:\s+(\d+)\s*(?:px)?)?", lower)

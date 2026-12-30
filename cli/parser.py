@@ -201,6 +201,7 @@ def build_parser() -> argparse.ArgumentParser:
     do_p.add_argument("--planner", choices=["none", "claude", "gemini", "chatgpt"], default="none", help="Zero-API-key autonomous planner backed by a signed-in browser tab")
     do_p.add_argument("--planner-account", default=None, help="Optional separate account profile for the planner bot (default: reuse current browser context as a 2nd tab)")
     do_p.add_argument("--output", default="./output", help="Output directory for downloads and extracted JSON")
+    do_p.add_argument("--observe-json", metavar="/PATH", help="Observe completed same-origin fetch/XHR JSON on this exact path for 'extract api_json'")
     do_p.add_argument("--no-cache", action="store_true", help="Skip task-plan cache lookup and auto-saving")
     do_p.add_argument("--replan", action="store_true", help="Force fresh planning and overwrite any cached task plan")
     do_p.add_argument("--no-learning", action="store_true", help="Disable Layer 1/2 trajectory logging and contextual bandit selection")
