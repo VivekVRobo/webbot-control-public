@@ -36,6 +36,14 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         page = browser.start()
         page.goto(args.url, wait_until="domcontentloaded")
         time.sleep(2.0)
+        if getattr(args, "profile_only", False):
+            from core.archetypes.playbooks import merge_playbooks
+            from core.archetypes.profiler import profile_page
+            prof = profile_page(page)
+            data = prof.to_dict()
+            data["directives"] = merge_playbooks(prof).to_dict()
+            print(json.dumps(data, indent=2))
+            return 0
         elements = PageInspector.inspect_page(page)
         print(f"Discovered {len(elements)} visible interactive elements:")
         print()

@@ -21,38 +21,9 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PIL import Image
+from core.media.dedup import compute_ahash, hamming_distance
 
 log = logging.getLogger("instagram.chatgpt.tier2.dedup")
-
-
-# ---------------------------------------------------------------------------
-# Pure-Python aHash (no imagehash dependency)
-# ---------------------------------------------------------------------------
-
-def compute_ahash(path: Path, hash_size: int = 8) -> int:
-    """
-    Compute 64-bit average perceptual hash.
-    Returns 0 on failure (will not match anything meaningful).
-    """
-    try:
-        with Image.open(path) as img:
-            small = img.convert("L").resize((hash_size, hash_size), Image.Resampling.LANCZOS)
-            pixels = list(small.getdata())
-            mean = sum(pixels) / len(pixels)
-            bits = [1 if p >= mean else 0 for p in pixels]
-            value = 0
-            for bit in bits:
-                value = (value << 1) | bit
-            return value
-    except Exception as exc:  # noqa: BLE001
-        log.warning("AHASH_FAILED path=%s error=%r", path, exc)
-        return 0
-
-
-def hamming_distance(hash_a: int, hash_b: int) -> int:
-    """Number of differing bits between two 64-bit hashes."""
-    return (hash_a ^ hash_b).bit_count()
 
 
 # ---------------------------------------------------------------------------
