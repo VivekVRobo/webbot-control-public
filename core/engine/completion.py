@@ -11,6 +11,7 @@ from typing import Any
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PWTimeout
 
+from core.errors import DOM_PROBE_ERRORS
 from core.runtime.contracts import CompletionCondition, CompletionPolicy
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ class CompletionEngine:
         if hasattr(page, "on"):
             try:
                 self.attach_download_listener()
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 logger.debug("Ignored error: %r", _exc)
 
     def attach_download_listener(self) -> None:
@@ -79,7 +80,7 @@ class CompletionEngine:
                     if self._check_condition(cond):
                         logger.info(f"Condition met (any): {cond.strategy}")
                         return True
-                except Exception as e:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as e:
                     logger.debug(f"Condition check error ({cond.strategy}): {e}")
             time.sleep(0.5)
         logger.warning("Completion timeout (any mode)")
@@ -96,7 +97,7 @@ class CompletionEngine:
                     if self._check_condition(cond):
                         met.add(i)
                         logger.info(f"Condition met ({len(met)}/{len(conditions)}): {cond.strategy}")
-                except Exception as e:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as e:
                     logger.debug(f"Condition check error ({cond.strategy}): {e}")
 
             if len(met) == len(conditions):
@@ -162,7 +163,7 @@ class CompletionEngine:
             return False
         try:
             return self.page.locator(selector).first.is_visible()
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     def _check_element_disappear(self, params: dict) -> bool:
@@ -175,7 +176,7 @@ class CompletionEngine:
             if count == 0:
                 return True
             return not self.page.locator(selector).first.is_visible()
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return True  # Element gone = condition met
 
     def _check_content_stable(self, params: dict) -> bool:
@@ -191,7 +192,7 @@ class CompletionEngine:
 
         try:
             current = self.page.locator(selector).first.inner_text(timeout=2000)
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
         key = f"stable_{selector}"
@@ -217,7 +218,7 @@ class CompletionEngine:
         try:
             if self.page.locator(stop_selector).count() > 0 and self.page.locator(stop_selector).first.is_visible():
                 return False
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             logger.debug("Ignored error: %r", _exc)
 
         # Content must be stable
@@ -235,9 +236,9 @@ class CompletionEngine:
             try:
                 self.page.wait_for_load_state("domcontentloaded", timeout=500)
                 return True
-            except Exception:  # noqa: BLE001
+            except DOM_PROBE_ERRORS:
                 return False
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     def _check_url_contains(self, params: dict) -> bool:
@@ -262,7 +263,7 @@ class CompletionEngine:
             return False
         try:
             return self.page.locator(f"text={text}").count() > 0
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     def _check_download_started(self, params: dict) -> bool:
@@ -270,7 +271,7 @@ class CompletionEngine:
         if not self._dl_listener_attached and hasattr(self.page, "on"):
             try:
                 self.attach_download_listener()
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 logger.debug("Ignored error: %r", _exc)
         return bool(self._download_triggered or params.get("_download_triggered", False))
 
@@ -291,7 +292,7 @@ class CompletionEngine:
         try:
             result = self.page.evaluate(expression)
             return bool(result)
-        except Exception as e:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as e:
             logger.debug(f"Custom condition error: {e}")
             return False
 

@@ -11,6 +11,7 @@ from playwright.sync_api import Locator, Page
 from core.autonomous.inspector import InteractiveElement
 from core.autonomous.matcher import IntentMatcher
 from core.autonomous.perception import PagePerceiver, PageSnapshot, PerceivedElement
+from core.errors import DOM_PROBE_ERRORS, DOM_PROBE_SQLITE_ERRORS
 from core.locators.fingerprint import ElementFingerprint, FingerprintMatcher
 
 log = logging.getLogger("core.autonomous.resolver")
@@ -127,7 +128,7 @@ class HierarchicalResolver:
                             reason="Matched verified KnowledgeStore binding" + (" via bandit" if bandit is not None and len(candidates) >= 2 else ""),
                             metadata={"binding": binding, "candidate_count": len(candidates)},
                         )
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_SQLITE_ERRORS as exc:
                 log.debug("TIER0_CACHE_ERR error=%r", exc)
             return None
 
@@ -196,7 +197,7 @@ class HierarchicalResolver:
                             confidence=0.72,
                             reason="Recovered element via structural fingerprint",
                         )
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_SQLITE_ERRORS as exc:
                 log.debug("TIER3_FINGERPRINT_ERR error=%r", exc)
             return None
 
@@ -219,7 +220,7 @@ class HierarchicalResolver:
                                 confidence=0.68 if src == "modal_text" else 0.62,
                                 reason=f"Matched visible exact text ({src})",
                             )
-                except Exception as exc:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as exc:
                     log.debug("TIER3B_TEXT_ERR error=%r", exc)
             return None
 
@@ -267,7 +268,7 @@ class HierarchicalResolver:
                             element=el,
                             reason=grounded.reason or "Resolved by external GroundingProvider",
                         )
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001  # boundary: external pluggable GroundingProvider
                 log.debug("TIER4_GROUNDING_ERR error=%r", exc)
             return None
 
@@ -332,7 +333,7 @@ class HierarchicalResolver:
                         confidence=0.92,
                         reason=f"Unique semantic match via {desc}",
                     )
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
         return None
@@ -341,14 +342,14 @@ class HierarchicalResolver:
     def _exists(loc: Locator) -> bool:
         try:
             return loc.count() > 0
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     @staticmethod
     def _is_ready(loc: Locator) -> bool:
         try:
             return loc.count() > 0 and loc.is_visible(timeout=400)
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     @staticmethod
@@ -366,7 +367,7 @@ class HierarchicalResolver:
                         box = el.bounding_box()
                         if box and box.get("width", 0) > 0 and box.get("height", 0) > 0:
                             boxes.append(box)
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
         return boxes

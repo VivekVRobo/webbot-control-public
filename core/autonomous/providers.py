@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import re
-from typing import Any
+from typing import Any, cast
 
 from core.autonomous.perception import PageSnapshot
 from core.autonomous.resolver import GroundingProvider, GroundingResult
@@ -133,7 +133,7 @@ class OpenAIGroundingProvider:
                 content.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}})
             resp = client.chat.completions.create(
                 model=self.model,
-                messages=[{"role": "user", "content": content}],
+                messages=cast(Any, [{"role": "user", "content": content}]),
                 response_format={"type": "json_object"},
                 max_tokens=200,
             )

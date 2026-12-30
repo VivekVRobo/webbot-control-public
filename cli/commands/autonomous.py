@@ -7,8 +7,13 @@ import logging
 import os
 import sys
 import time
+from typing import TYPE_CHECKING
 
 from apps.registry import registry
+from core.errors import DOM_PROBE_SQLITE_ERRORS, SQLITE_ERRORS
+
+if TYPE_CHECKING:
+    from core.autonomous.resolver import GroundingProvider
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +89,7 @@ def cmd_auto(args: argparse.Namespace) -> int:
                 try:
                     loc = page.locator(res.data["selector"]).first
                     AutonomousLearner.record_success(page, res.action, res.data["selector"], loc)
-                except Exception as _exc:  # noqa: BLE001
+                except DOM_PROBE_SQLITE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
             return 0
         else:
@@ -181,7 +186,7 @@ def cmd_do(args: argparse.Namespace) -> int:
                 ))
             finally:
                 store.close()
-        except Exception as _exc:  # noqa: BLE001
+        except SQLITE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
 
     planner_kind = getattr(args, "planner", "none")
@@ -204,14 +209,14 @@ def cmd_do(args: argparse.Namespace) -> int:
                 traj_store = TrajectoryStore()
                 bandit_policy = HierarchicalBandit(ThompsonBandit(traj_store))
                 policy_rt = PolicyRuntime(traj_store)
-        except Exception:  # noqa: BLE001
+        except SQLITE_ERRORS:
             traj_store = None
             bandit_policy = None
             policy_rt = None
     helper_bot = None
     helper_owns_browser = False
     planner_provider = None
-    grounding_provider = None
+    grounding_provider: GroundingProvider | None = None
     try:
         page = browser.start()
 
@@ -253,7 +258,7 @@ def cmd_do(args: argparse.Namespace) -> int:
                             if bandit_policy is not None:
                                 bandit_policy.update(f"{dom_r}{rt_r}", "plan_cache", str(cached["plan_key"]), rb_r.reward_01)
                             traj_store.finish_episode(ep_r, status=replay_res.status, ai_calls=0, safety_blocks=1 if replay_res.status == "paused_policy" else 0)
-                        except Exception as _exc:  # noqa: BLE001
+                        except SQLITE_ERRORS as _exc:
                             log.debug("Ignored error: %r", _exc)
                     print(json.dumps({
                         "success": replay_res.success,

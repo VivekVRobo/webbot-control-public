@@ -14,6 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import Locator, Page
 
+from core.errors import DOM_PROBE_ERRORS, DOM_PROBE_SQLITE_ERRORS, SQLITE_ERRORS
 from core.locators.fingerprint import ElementFingerprint, FingerprintMatcher
 from core.locators.knowledge_store import KnowledgeStore
 
@@ -44,12 +45,12 @@ class SelfHealingLocatorEngine:
                 if self._knowledge_store is not None:
                     try:
                         self._knowledge_store.close()
-                    except Exception as _exc:  # noqa: BLE001
+                    except SQLITE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                 self._knowledge_store = KnowledgeStore(target)
                 self._knowledge_db_path = target
             return self._knowledge_store
-        except Exception as exc:  # noqa: BLE001
+        except SQLITE_ERRORS as exc:
             log.debug("KNOWLEDGE_STORE_OPEN_FAILED error=%r", exc)
             return None
 
@@ -63,7 +64,7 @@ class SelfHealingLocatorEngine:
                 for k, v in raw_fps.items():
                     try:
                         self._fingerprint_vault[k] = ElementFingerprint(**v)
-                    except Exception as _exc:  # noqa: BLE001
+                    except (TypeError, ValueError, KeyError) as _exc:
                         log.debug("Skipping item after error: %r", _exc)
                         continue
                 log.debug("LOCATORS_CACHE_LOADED elements=%d", len(self._fingerprint_vault))
@@ -108,7 +109,7 @@ class SelfHealingLocatorEngine:
                                 ordered.insert(0, bsel)
                             else:
                                 ordered.insert(0, bsel)
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_SQLITE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
 
         # Pass 1: Check fast visibility for each candidate
@@ -118,7 +119,7 @@ class SelfHealingLocatorEngine:
                 if loc.is_visible(timeout=min(timeout_ms, 700)):
                     self._on_success(element_key, sel, loc)
                     return loc, sel
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -129,7 +130,7 @@ class SelfHealingLocatorEngine:
                 if loc.count() > 0:
                     self._on_success(element_key, sel, loc)
                     return loc, sel
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -152,7 +153,7 @@ class SelfHealingLocatorEngine:
                     if loc.count() > 0 and loc.is_visible():
                         self._on_success(element_key, sel, loc)
                         return loc, f"frame:{sel}"
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -177,7 +178,7 @@ class SelfHealingLocatorEngine:
                         if loc.count() > 0 and loc.is_visible():
                             self._on_success(element_key, sel, loc)
                             return loc, sel
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
 
         return None, None
@@ -210,7 +211,7 @@ class SelfHealingLocatorEngine:
                     loc = page.locator(sel).first
                     if loc.count() > 0:
                         return loc
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         return None
 
@@ -251,7 +252,7 @@ class SelfHealingLocatorEngine:
                 kb = self._get_knowledge_store()
                 if kb is not None:
                     kb.record_outcome(page_url, element_key, selector, success=True, locator=locator)
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_SQLITE_ERRORS as exc:
             log.debug("KNOWLEDGE_MIRROR_FAILED error=%r", exc)
         self._save_cache()
 

@@ -154,6 +154,7 @@ def cmd_repair(args: argparse.Namespace) -> int:
                 print("Refusing to propose code repair for CHALLENGE_BOUNDARY (human handoff only).", file=sys.stderr)
                 return 1
             bundle = build_repair_bundle(cl, source_files=list(getattr(args, "source", []) or []))
+            proposer: FileImportPatchProposer | BrowserTabPatchProposer
             if args.provider == "file":
                 if not args.patch_json:
                     print("Pass --patch-json <file> when using --provider file", file=sys.stderr)
@@ -162,7 +163,7 @@ def cmd_repair(args: argparse.Namespace) -> int:
                 patch = proposer.propose(bundle)
             else:
                 registry.discover_all()
-                p_bot = registry.get_bot(args.provider, account_name=getattr(args, "account", "v"))
+                p_bot = registry.get_bot(args.provider, account_name=getattr(args, "account", None))
                 p_bot.start()
                 try:
                     proposer = BrowserTabPatchProposer(p_bot)

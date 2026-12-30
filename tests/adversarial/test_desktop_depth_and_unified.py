@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 import bot as bot_cli
 from core.desktop import (
@@ -57,7 +56,7 @@ def test_cli_unified_and_desktop_cache_flags():
 
 @pytest.mark.live_desktop
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows UI Automation only")
-def test_unified_web_plus_isolated_desktop_workflow(tmp_path: Path):
+def test_unified_web_plus_isolated_desktop_workflow(tmp_path: Path, fresh_page):
     """Chains Playwright web extraction -> isolated native WinForms desktop typing/click -> UIA verification."""
     ps_gui = (
         "Add-Type -AssemblyName System.Windows.Forms; "
@@ -81,29 +80,23 @@ def test_unified_web_plus_isolated_desktop_workflow(tmp_path: Path):
             time.sleep(0.25)
         assert win is not None
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-            page.route(
-                "https://uni-demo.example/",
-                lambda r: r.fulfill(status=200, content_type="text/html", body="<article>SYNC_TOKEN_99</article>"),
-            )
-            try:
-                spec = {
-                    "name": "web_to_desktop_demo",
-                    "steps": [
-                        {"kind": "web", "url": "https://uni-demo.example/", "goal": "extract text", "save_as": "web_val"},
-                        {"kind": "desktop", "window": "WebBot Unified Fixture", "goal": "type {web_val}; then click Apply; then extract text", "save_as": "desk_out"},
-                    ],
-                }
-                cache = DesktopPlanCache(tmp_path / "uni_dkb.db")
-                res = UnifiedOrchestrator(desktop_cache=cache).run(spec, page=page)
-                cache.close()
-                assert res.success is True, f"Unified run failed: {res}"
-                assert "APPLIED:" in str(res.variables.get("desk_out", ""))
-                assert "SYNC_TOKEN_99" in str(res.variables.get("desk_out", ""))
-            finally:
-                browser.close()
+        fresh_page.route(
+            "https://uni-demo.example/",
+            lambda r: r.fulfill(status=200, content_type="text/html", body="<article>SYNC_TOKEN_99</article>"),
+        )
+        spec = {
+            "name": "web_to_desktop_demo",
+            "steps": [
+                {"kind": "web", "url": "https://uni-demo.example/", "goal": "extract text", "save_as": "web_val"},
+                {"kind": "desktop", "window": "WebBot Unified Fixture", "goal": "type {web_val}; then click Apply; then extract text", "save_as": "desk_out"},
+            ],
+        }
+        cache = DesktopPlanCache(tmp_path / "uni_dkb.db")
+        res = UnifiedOrchestrator(desktop_cache=cache).run(spec, page=fresh_page)
+        cache.close()
+        assert res.success is True, f"Unified run failed: {res}"
+        assert "APPLIED:" in str(res.variables.get("desk_out", ""))
+        assert "SYNC_TOKEN_99" in str(res.variables.get("desk_out", ""))
     finally:
         proc.terminate()
         try:

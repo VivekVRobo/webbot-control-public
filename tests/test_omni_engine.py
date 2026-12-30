@@ -47,11 +47,15 @@ def test_omni_controller_command_dispatch():
     """Verify OmniController intent parsing logic."""
     class DummyPage:
         url = "https://example.com"
+        frames: tuple = ()
+        def evaluate(self, *_a, **_kw): return False
+        def is_closed(self): return False
         def locator(self, sel):
             class DummyLocator:
+                @property
                 def first(self): return self
                 def count(self): return 0
-                def is_visible(self): return False
+                def is_visible(self, timeout=0): return False
             return DummyLocator()
 
     omni = OmniController(DummyPage())  # type: ignore

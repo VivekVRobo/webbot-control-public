@@ -12,7 +12,6 @@ import ast
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from apps.registry import registry
 from core.code_cleaner import CodeCleaner
@@ -22,13 +21,12 @@ from core.reasoning_extractor import ReasoningExtractor
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    """Provides a fresh headless Chromium page for complex app testing."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    """Provides a fresh isolated headless Chromium page for complex app testing."""
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 # =============================================================================

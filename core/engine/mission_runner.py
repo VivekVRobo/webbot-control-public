@@ -29,7 +29,6 @@ from core.runtime.worker_pool import BrowserWorkerPool
 from core.state.events import EventTypes, create_event
 from core.state.models import Job
 from core.state.sqlite_store import SQLiteStateStore
-from core.state.store import StateStore
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +43,7 @@ class MissionRunner:
 
     def __init__(
         self,
-        store: StateStore | None = None,
+        store: SQLiteStateStore | None = None,
         db_path: str = "data/datr_state.db",
         recovery_engine: RecoveryEngine | None = None,
         rate_limiter: RateLimiter | None = None,

@@ -5,7 +5,6 @@ sticky headers/footers, and rapid hydration re-renders across ResilientActor & A
 """
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.durability.autonomous_remediator import AutonomousRemediator
 from core.durability.diagnostic_reasoner import DiagnosticReasoner, FailureReason, RemediationStrategy
@@ -13,13 +12,10 @@ from core.runtime.resilient_actor import ResilientActor
 
 
 @pytest.fixture(scope="module")
-def browser_context():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context()
-        yield context
-        context.close()
-        browser.close()
+def browser_context(shared_browser):
+    context = shared_browser.new_context()
+    yield context
+    context.close()
 
 
 @pytest.fixture

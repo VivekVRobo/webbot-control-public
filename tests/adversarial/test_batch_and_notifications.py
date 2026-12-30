@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from playwright.sync_api import sync_playwright
 
 from core.engine.action_chain import ActionChain
 from core.engine.batch_executor import BatchExecutor
@@ -15,26 +14,21 @@ from core.server.dashboard import create_app
 from core.state.sqlite_store import SQLiteStateStore
 
 
-def test_multi_tab_batch_executor_completes_all_jobs(tmp_path: Path):
+def test_multi_tab_batch_executor_completes_all_jobs(tmp_path: Path, fresh_context):
     store = SQLiteStateStore(str(tmp_path / "batch.db"))
     runner = MissionRunner(store=store)
     url = "https://batch-demo.example/"
     wf = ActionChain("batch_demo").navigate(url).compile()
     mission = runner.create_mission("m_batch", wf, inputs=[{"i": 1}, {"i": 2}, {"i": 3}], concurrency=2)
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context()
-        ctx.route(url, lambda route: route.fulfill(status=200, content_type="text/html", body="<h1>Batch OK</h1>"))
-        try:
-            res = BatchExecutor.run_multi_tab(mission, ctx, runner, num_tabs=2, output_dir=str(tmp_path / "out"))
-            assert res["status"] == "completed"
-            assert res["mode"] == "multi_tab"
-            assert res["tabs_used"] == 2
-            assert res["completed"] == 3 and res["failed"] == 0
-        finally:
-            ctx.close()
-            browser.close()
-            runner.close()
+    fresh_context.route(url, lambda route: route.fulfill(status=200, content_type="text/html", body="<h1>Batch OK</h1>"))
+    try:
+        res = BatchExecutor.run_multi_tab(mission, fresh_context, runner, num_tabs=2, output_dir=str(tmp_path / "out"))
+        assert res["status"] == "completed"
+        assert res["mode"] == "multi_tab"
+        assert res["tabs_used"] == 2
+        assert res["completed"] == 3 and res["failed"] == 0
+    finally:
+        runner.close()
 
 
 def test_composite_notifier_isolates_channel_failures():

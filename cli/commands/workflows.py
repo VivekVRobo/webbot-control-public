@@ -5,8 +5,12 @@ import argparse
 import json
 import logging
 import sys
+from typing import TYPE_CHECKING
 
 from apps.registry import registry
+
+if TYPE_CHECKING:
+    from core.base_bot import BaseWebAppBot
 
 log = logging.getLogger(__name__)
 
@@ -65,13 +69,14 @@ def cmd_chain(args: argparse.Namespace) -> int:
 
     # Get or create browser
     registry.discover_all()
+    bot: BaseWebAppBot | None = None
     if registry.is_registered(args.app):
         bot = registry.get_bot(args.app, browser_name=b_choice, account_name=account,
                                profile_dir=profile, shared_profile=shared, isolated=isolated_choice, headless=headless)
         try:
             bot.start()
             page = bot.page
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # boundary: fallback to failed start message for arbitrary adapter start() errors
             page = None
             bot = None
     else:

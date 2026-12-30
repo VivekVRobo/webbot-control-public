@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.autonomous.plan_cache import PlanCache, compute_plan_key, is_safe_to_cache
 from core.autonomous.planner import AutonomousPlanner
@@ -15,14 +14,11 @@ from core.policy.safety_gate import SafetyGate
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(accept_downloads=True)
-        page = ctx.new_page()
-        yield page
-        ctx.close()
-        browser.close()
+def browser_page(shared_browser):
+    ctx = shared_browser.new_context(accept_downloads=True)
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 def test_plan_key_route_normalization_and_literal_safety():

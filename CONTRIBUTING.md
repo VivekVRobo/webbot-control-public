@@ -72,6 +72,8 @@ Current coverage status:
 2. Add matching entries in **both** `core/runtime/capabilities.py` (`APP_CAPABILITIES`) and `core/policy/rate_limiter.py` (`SERVICE_POLICIES`) so the 1:1 registry check passes.
 3. Confirm `python bot.py list` and the deterministic test suite pass.
 
+> **Note on `chatgpt/`:** The standalone `chatgpt/` engine (67 files) is maintenance-only for legacy scripts and backwards compatibility (`cli/commands/apps.py` reads its DB only for `--reconcile-stale`). New ChatGPT features belong in `apps/ai/chatgpt/`.
+
 ---
 
 ## CLI Structure (`bot.py` + `cli/`)

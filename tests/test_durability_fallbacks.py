@@ -10,7 +10,6 @@ Validates:
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.base_bot import BaseWebAppBot, BotResult, HealthStatus
 from core.durability.autonomous_remediator import AutonomousRemediator
@@ -20,13 +19,12 @@ from core.runtime.resilient_actor import ResilientActor
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    """Provides a fresh headless Chromium page for durability verification."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    """Provides a fresh isolated headless Chromium page for durability verification."""
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 def test_diagnostic_reasoner_detects_bot_challenge(browser_page):

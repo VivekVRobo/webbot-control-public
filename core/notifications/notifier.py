@@ -143,7 +143,7 @@ class CompositeNotifier:
     """Fault-isolated fan-out dispatcher over multiple NotificationChannel instances."""
 
     def __init__(self, channels: list[NotificationChannel] | None = None):
-        self.channels = list(channels) if channels is not None else [
+        self.channels: list[NotificationChannel] = list(channels) if channels is not None else [
             WindowsToastNotifier(),
             WebhookNotifier(),
             TelegramNotifier(),

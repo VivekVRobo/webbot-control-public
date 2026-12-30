@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import Frame, Locator, Page
 
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_IO_ERRORS
+
 log = logging.getLogger("core.autonomous.perception")
 
 
@@ -308,11 +310,11 @@ class PagePerceiver:
         title = ""
         try:
             url = page.url
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         try:
             title = page.title()
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         domain = urlparse(url).netloc.lower()
 
@@ -341,30 +343,30 @@ class PagePerceiver:
                     _time.sleep(1.0)
                     try:
                         page.wait_for_load_state("domcontentloaded", timeout=3500)
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                     try:
                         url = page.url
                         domain = urlparse(url).netloc.lower()
                         title = page.title()
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                     continue
                 break
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as exc:
                 msg = str(exc).lower()
                 if attempt < 2 and ("execution context" in msg or "navigation" in msg or "target closed" not in msg):
                     log.debug("PERCEPTION_RETRY attempt=%d url=%s error=%r", attempt + 1, url, exc)
                     try:
                         page.wait_for_load_state("domcontentloaded", timeout=3500)
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                     _time.sleep(0.75)
                     try:
                         url = page.url
                         domain = urlparse(url).netloc.lower()
                         title = page.title()
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                     continue
                 log.warning("PERCEPTION_MAIN_FAILED url=%s error=%r", url, exc)
@@ -385,10 +387,10 @@ class PagePerceiver:
                         for item in f_res.get("elements", []):
                             idx = len(elements) + 1
                             elements.append(cls._to_perceived(item, idx, frame_path=[frame_hint]))
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Skipping item after error: %r", _exc)
                         continue
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as exc:
                 log.debug("PERCEPTION_FRAMES_FAILED error=%r", exc)
 
         # 3. Playwright 1.58 native ARIA snapshot
@@ -396,7 +398,7 @@ class PagePerceiver:
         if include_aria_snapshot:
             try:
                 aria_yaml = page.locator("body").aria_snapshot(timeout=2500)
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as exc:
                 log.debug("ARIA_SNAPSHOT_FAILED error=%r", exc)
 
         # 4. Optional viewport screenshot for visual grounding
@@ -404,7 +406,7 @@ class PagePerceiver:
         if include_screenshot:
             try:
                 screenshot_bytes = page.screenshot(full_page=False, timeout=4000)
-            except Exception as exc:  # noqa: BLE001
+            except PLAYWRIGHT_IO_ERRORS as exc:
                 log.debug("PERCEPTION_SCREENSHOT_FAILED error=%r", exc)
 
         return PageSnapshot(

@@ -98,7 +98,7 @@ class AutoRollbackMonitor:
                 notifier.send(NotificationEvent(
                     title=f"Auto-Rollback: {active_ver} → {parent_ver}",
                     body=reason,
-                    severity="warning",
+                    level="warning",
                 ))
             except Exception as exc:  # noqa: BLE001
                 log.debug("ROLLBACK_NOTIFY_ERR error=%r", exc)
