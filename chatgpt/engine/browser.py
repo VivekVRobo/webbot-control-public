@@ -101,7 +101,10 @@ class BrowserController:
         if exe:
             log.info("Launching regular native browser %s with CDP port %s", exe, port)
             cmd = [exe, f"--remote-debugging-port={port}", "https://chatgpt.com/"]
-            creationflags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if sys.platform == "win32" else 0
+            if sys.platform == "win32":
+                creationflags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            else:
+                creationflags = 0
             subprocess.Popen(cmd, creationflags=creationflags)
             for _ in range(30):
                 time.sleep(0.5)

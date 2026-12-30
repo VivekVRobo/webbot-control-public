@@ -7,8 +7,12 @@ import logging
 import os
 import sys
 import time
+from typing import TYPE_CHECKING
 
 from apps.registry import registry
+
+if TYPE_CHECKING:
+    from core.autonomous.resolver import GroundingProvider
 
 log = logging.getLogger(__name__)
 
@@ -211,7 +215,7 @@ def cmd_do(args: argparse.Namespace) -> int:
     helper_bot = None
     helper_owns_browser = False
     planner_provider = None
-    grounding_provider = None
+    grounding_provider: GroundingProvider | None = None
     try:
         page = browser.start()
 

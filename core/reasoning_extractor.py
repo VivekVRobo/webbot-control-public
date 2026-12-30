@@ -20,6 +20,14 @@ class ReasoningResult:
     has_thinking: bool = False
     duration_seconds: float | None = None
 
+    @property
+    def reasoning(self) -> str:
+        return self.thought
+
+    @property
+    def final_text(self) -> str:
+        return self.answer
+
 
 def extract_reasoning(text: str) -> ReasoningResult:
     """
@@ -70,7 +78,4 @@ class ReasoningExtractor:
     """Class wrapper providing static access to reasoning extraction."""
     @staticmethod
     def extract(text: str) -> ReasoningResult:
-        res = extract_reasoning(text)
-        res.reasoning = res.thought
-        res.final_text = res.answer
-        return res
+        return extract_reasoning(text)

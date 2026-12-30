@@ -146,21 +146,21 @@ class UnifiedOrchestrator:
                         success=False, name=name, status="failed", steps=history, variables=variables,
                         error=f"Desktop window not found for step {idx}: {win_query!r}",
                     )
-                res = desk_planner.run(win, goal, operator_approved=self.operator_approved)
+                desk_res = desk_planner.run(win, goal, operator_approved=self.operator_approved)
                 history.append({
                     "step": idx, "kind": "desktop", "window": win.title, "goal": goal,
-                    "status": res.status, "success": res.success, "error": res.error,
+                    "status": desk_res.status, "success": desk_res.success, "error": desk_res.error,
                 })
-                if res.extracted_text:
-                    variables["last_text"] = res.extracted_text
+                if desk_res.extracted_text:
+                    variables["last_text"] = desk_res.extracted_text
                     if save_as:
-                        variables[save_as] = res.extracted_text
-                if not res.success:
-                    if str(res.status).startswith("paused"):
-                        self._notify_pause(name, res.status, res.challenge_kind, res.error, res.guidance)
+                        variables[save_as] = desk_res.extracted_text
+                if not desk_res.success:
+                    if str(desk_res.status).startswith("paused"):
+                        self._notify_pause(name, desk_res.status, desk_res.challenge_kind, desk_res.error, desk_res.guidance)
                     return UnifiedRunResult(
-                        success=False, name=name, status=res.status, steps=history, variables=variables,
-                        challenge_kind=res.challenge_kind, guidance=res.guidance, error=res.error,
+                        success=False, name=name, status=desk_res.status, steps=history, variables=variables,
+                        challenge_kind=desk_res.challenge_kind, guidance=desk_res.guidance, error=desk_res.error,
                     )
             else:
                 return UnifiedRunResult(

@@ -353,6 +353,8 @@ class StepExecutor:
                 from core.autonomous.resolver import HierarchicalResolver
                 resolved = HierarchicalResolver.resolve(page, f"click {target}")
                 dl_loc = resolved.locator if resolved else self._find_element(page, target)
+                if dl_loc is None:
+                    return {"success": False, "error": f"Could not resolve download trigger '{target}'"}
                 dl = download_via_click(page, dl_loc, output_dir=ctx.output_dir or "./output")
                 return {"success": bool(dl.get("downloaded")), "result": dl, "path": dl.get("path")}
 
@@ -362,7 +364,7 @@ class StepExecutor:
                 dst = params.get("destination", "")
                 src_res = HierarchicalResolver.resolve(page, f"click {target}")
                 dst_res = HierarchicalResolver.resolve(page, f"click {dst}")
-                if not src_res or not dst_res:
+                if not src_res or not dst_res or src_res.locator is None or dst_res.locator is None:
                     return {"success": False, "error": f"Could not resolve drag endpoints '{target}' -> '{dst}'"}
                 dr = drag_and_drop(src_res.locator, dst_res.locator)
                 return {"success": bool(dr.get("dragged")), "result": dr}
@@ -370,7 +372,7 @@ class StepExecutor:
             elif action_type == "screenshot":
                 path = params.get("path", os.path.join(ctx.output_dir, f"screenshot_{uuid.uuid4().hex[:8]}.png"))
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                page.screenshot(path=path, full_page=params.get("full_page", False))
+                page.screenshot(path=path, full_page=bool(params.get("full_page", False)))
                 return {"success": True, "path": path}
 
             elif action_type == "evaluate":
@@ -441,7 +443,11 @@ class StepExecutor:
             return page.locator(target).first
 
         # Try by role
-        for role in ["button", "link", "textbox", "menuitem", "tab", "checkbox"]:
+        from typing import Literal
+        roles: tuple[Literal["button", "link", "textbox", "menuitem", "tab", "checkbox"], ...] = (
+            "button", "link", "textbox", "menuitem", "tab", "checkbox",
+        )
+        for role in roles:
             loc = page.get_by_role(role, name=target)
             if loc.count() > 0:
                 return loc.first
