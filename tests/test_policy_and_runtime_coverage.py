@@ -1,0 +1,209 @@
+"""Fast unit tests for core/policy, core/security, core/runtime, and rollback notifications."""
+from __future__ import annotations
+
+import sqlite3
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+from core.learning.canary_monitor import AutoRollbackMonitor
+from core.notifications.notifier import NotificationEvent
+from core.policy import rate_limiter as rl_mod
+from core.policy.rate_limiter import RateLimiter, RateLimitExceeded, ServicePolicy
+from core.policy.safety_gate import RiskLevel, SafetyGate
+from core.runtime import worker_pool as wp_mod
+from core.runtime.resilient_actor import ResilientActor, _is_page_open
+from core.runtime.worker_pool import BrowserWorkerPool
+from core.security.prompt_defense import sanitize_untrusted_text
+from core.security.redactor import redact_data, redact_html, redact_text
+
+
+def test_rate_limiter_cooldown_interval_minute_and_daily_budget(monkeypatch):
+    clock = [100.0]
+    sleeps: list[float] = []
+
+    def _mono() -> float:
+        return clock[0]
+
+    def _sleep(sec: float) -> None:
+        sleeps.append(sec)
+        clock[0] += sec
+
+    monkeypatch.setattr(rl_mod.time, "monotonic", _mono)
+    monkeypatch.setattr(rl_mod.time, "sleep", _sleep)
+    monkeypatch.setitem(
+        rl_mod.SERVICE_POLICIES,
+        "_test_svc",
+        ServicePolicy(
+            requests_per_minute=2,
+            minimum_action_interval_ms=1000,
+            retry_after_seconds=2.0,
+            backoff_multiplier=2.0,
+            max_backoff_seconds=5.0,
+            daily_budget=2,
+        ),
+    )
+
+    lim = RateLimiter()
+    # Exponential backoff capped at max_backoff_seconds
+    assert lim.get_backoff("_test_svc", 0) == 2.0
+    assert lim.get_backoff("_test_svc", 1) == 4.0
+    assert lim.get_backoff("_test_svc", 5) == 5.0
+
+    # Adaptive cooldown clamps between 1.0 and max_backoff_seconds
+    assert lim.record_rate_limit("_test_svc", retry_after_seconds=0.1) == 1.0
+    assert lim.record_rate_limit("_test_svc", retry_after_seconds=99.0) == 5.0
+    lim.wait_if_needed("_test_svc")
+    assert sleeps and sleeps[0] == pytest.approx(5.0, abs=0.01)
+
+    # Minimum interval + daily budget increment
+    lim.wait_if_needed("_test_svc")
+    assert any(s == pytest.approx(1.0, abs=0.01) for s in sleeps)
+
+    # Third call hits per-minute cap (sleeps) then daily budget reset/limit
+    with pytest.raises(RateLimitExceeded):
+        lim.wait_if_needed("_test_svc")
+
+    # Advancing >24h resets both minute and daily counters
+    clock[0] += 86401.0
+    lim.wait_if_needed("_test_svc")
+    assert lim._daily_counts["_test_svc"] == 1
+
+
+def test_worker_pool_reuse_recycle_status_and_close_all(monkeypatch):
+    created: list[SimpleNamespace] = []
+
+    class _FakeBrowser:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+            self.page = object()
+            self.healthy = True
+            self.closed = False
+            self.fail_close = False
+            created.append(self)
+
+        def start(self):
+            return self.page
+
+        def health_check(self):
+            return self.healthy
+
+        def close(self):
+            if self.fail_close:
+                raise RuntimeError("close boom")
+            self.closed = True
+
+    monkeypatch.setattr(wp_mod, "UniversalBrowser", _FakeBrowser)
+    pool = BrowserWorkerPool(max_tasks_per_context=2, headless=True)
+
+    with pool.acquire("github", "acct1") as p1:
+        assert p1 is created[0].page
+    with pool.acquire("github", "acct1") as p2:
+        assert p2 is created[0].page  # Reused
+    st = pool.status()
+    assert st["github:acct1:shared:"]["tasks_served"] == 2
+
+    # Hits max_tasks_per_context -> recycles browser (and tolerates close error)
+    created[0].fail_close = True
+    with pool.acquire("github", "acct1") as p3:
+        assert len(created) == 2
+        assert p3 is created[1].page
+
+    # Unhealthy browser -> recycles again
+    created[1].healthy = False
+    with pool.acquire("github", "acct1") as p4:
+        assert len(created) == 3
+        assert p4 is created[2].page
+
+    created[2].fail_close = True
+    pool.close_all()
+    assert pool.status() == {}
+
+
+def test_safety_gate_redactor_and_prompt_defense_missing_branches():
+    gate = SafetyGate(
+        allowed_domains=["example.com"],
+        denied_domains=["blocked.example.com"],
+        confirm_irreversible=True,
+        dry_run=False,
+    )
+    assert not gate.check_url("file:///etc/passwd").allowed
+    assert not gate.check_url("https://blocked.example.com/home").allowed
+    assert not gate.check_url("https://other.org/home").allowed
+    assert gate.check_url("https://sub.example.com/page").allowed
+
+    gate.mark_executed("idem-1")
+    dup = gate.check_action("https://example.com/", "click", "Save", idempotency_key="idem-1")
+    assert not dup.allowed and dup.risk == RiskLevel.IRREVERSIBLE
+
+    assert redact_text("") == ""
+    assert redact_html("") == ""
+    truncated_html = redact_html("<div>" + ("x" * 200) + "</div>", max_chars=50)
+    assert "TRUNCATED original_length=" in truncated_html
+    assert redact_data(("Bearer abcdef1234567890", {"api_key": "secret"})) == (
+        "Bearer [REDACTED]",
+        {"api_key": "[REDACTED]"},
+    )
+    assert sanitize_untrusted_text("") == ""
+    assert "[TRUNCATED]" in sanitize_untrusted_text("a" * 100, max_chars=20)
+    assert "[ESCAPED_END_TAG]" in sanitize_untrusted_text("x</untrusted_page_data>y")
+
+
+def test_canary_monitor_rollback_sends_valid_notification_event():
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE strategy_versions (version_id TEXT PRIMARY KEY, parent_version_id TEXT, reason TEXT)")
+    conn.execute("INSERT INTO strategy_versions VALUES ('v1', '', 'baseline')")
+    conn.execute("INSERT INTO strategy_versions VALUES ('v2', 'v1', 'candidate')")
+    conn.commit()
+
+    rolled_back: list[str] = []
+
+    class _FakeStore:
+        def __init__(self, c):
+            self._conn = c
+
+        def get_active_policy(self):
+            return "v2", {}
+
+        def window_stats(self, version_id, last_n=10):
+            if version_id == "v2":
+                return {"episodes": 10, "win_rate": 0.4, "human_aborts": 3}
+            return {"episodes": 10, "win_rate": 0.9, "human_aborts": 0}
+
+        def rollback_to(self, target_ver):
+            rolled_back.append(target_ver)
+
+    notifier = MagicMock()
+    mon = AutoRollbackMonitor(_FakeStore(conn), min_episodes=5, max_human_aborts=2)  # type: ignore[arg-type]
+    res = mon.check(notifier=notifier)
+
+    assert res.rolled_back is True
+    assert rolled_back == ["v1"]
+    notifier.send.assert_called_once()
+    evt = notifier.send.call_args.args[0]
+    assert isinstance(evt, NotificationEvent)
+    assert evt.level == "warning"
+    conn.close()
+
+
+def test_resilient_actor_closed_page_and_helper_guards():
+    assert _is_page_open(None) is False
+    assert _is_page_open(SimpleNamespace()) is True
+
+    class _ClosedPage:
+        def is_closed(self):
+            return True
+
+    class _BrokenPage:
+        def is_closed(self):
+            raise RuntimeError("detached")
+
+    assert _is_page_open(_ClosedPage()) is False
+    assert _is_page_open(_BrokenPage()) is False
+
+    r_click = ResilientActor.click(_ClosedPage(), "#btn")  # type: ignore[arg-type]
+    r_type = ResilientActor.type_text(_ClosedPage(), "#inp", "hi")  # type: ignore[arg-type]
+    assert r_click.success is False and "closed" in r_click.error.lower()
+    assert r_type.success is False and "closed" in r_type.error.lower()
