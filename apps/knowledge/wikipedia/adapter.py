@@ -98,18 +98,22 @@ class WikipediaBot(BaseWebAppBot):
             if len(clean_paras) >= 3:
                 break
 
-        # On disambiguation pages (e.g. "Python"), include the top listed entries as bullets
+        # On disambiguation pages (e.g. "Python"), include direct top-level entries only (avoid nested duplicates)
         is_disambig = bool(clean_paras and "may refer to" in clean_paras[0].lower())
         if not clean_paras or is_disambig:
-            items = []
-            for li in self.page.locator("div.mw-parser-output ul > li").all():
-                txt = " ".join(li.inner_text().split())
-                if txt and len(txt) > 3:
-                    items.append(f"- {txt[:180]}")
-                if len(items) >= 6:
-                    break
-            if items:
-                clean_paras.append("\n".join(items))
+            raw_items = self.page.evaluate("""() => {
+                const out = [];
+                for (const li of document.querySelectorAll('div.mw-parser-output > ul > li')) {
+                    const clone = li.cloneNode(true);
+                    clone.querySelectorAll('ul').forEach(u => u.remove());
+                    const txt = (clone.innerText || '').replace(/\\s+/g, ' ').trim();
+                    if (txt.length > 3) out.push(txt.slice(0, 180));
+                    if (out.length >= 6) break;
+                }
+                return out;
+            }""")
+            if raw_items:
+                clean_paras.append("\n".join(f"- {item}" for item in raw_items))
 
         full_body = "\n\n".join(clean_paras)
         return BotResult(

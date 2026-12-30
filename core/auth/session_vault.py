@@ -54,7 +54,7 @@ class SessionVault:
             else:
                 p = Path(custom_profile)
                 if not p.is_absolute() and len(p.parts) == 1:
-                    clean_name = re.sub(r"[^a-zA-Z0-9_-]", "_", custom_profile.lower().strip())
+                    clean_name = re.sub(r"[^a-zA-Z0-9_-]", "_", str(custom_profile).lower().strip())
                     target = self.root_dir / clean_name / clean_acc
                 else:
                     target = p if p.is_absolute() else Path.cwd() / p

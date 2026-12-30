@@ -142,8 +142,12 @@ class HumanMovement:
             page_obj = target if isinstance(target, Page) else getattr(target, "page", None)
             if page_obj:
                 page_obj.keyboard.type(char, delay=int(delay * 1000))
-            else:
+            elif isinstance(target, Locator):
                 try:
                     target.press_sequentially(char, delay=int(delay * 1000))
                 except Exception:  # noqa: BLE001
                     target.type(char, delay=int(delay * 1000))
+            elif isinstance(target, Page):
+                target.keyboard.type(char, delay=int(delay * 1000))
+            else:
+                target.type(char, delay=int(delay * 1000))

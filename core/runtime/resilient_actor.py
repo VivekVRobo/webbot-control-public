@@ -509,9 +509,11 @@ class ResilientActor:
         return None, ""
 
     @classmethod
-    def _record_success(cls, element_key: str, winning_selector: str, locator: Locator) -> None:
+    def _record_success(cls, element_key: str, winning_selector: str, locator: Locator | None) -> None:
         """Persists learned winning selector and fingerprint to self-healing vault."""
         if not element_key or not winning_selector:
+            return
+        if locator is None:
             return
         try:
             locators._on_success(element_key, winning_selector, locator)

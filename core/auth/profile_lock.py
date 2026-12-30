@@ -87,7 +87,8 @@ class ProfileLock:
         log.debug("PROFILE_LOCK_RELEASED path=%s pid=%d", self.lock_path, os.getpid())
 
     def __enter__(self) -> Self:
-        return self.acquire()
+        self.acquire()
+        return self
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
         self.release()
@@ -123,7 +124,7 @@ class ProfileLock:
             msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[attr-defined]
 
     @staticmethod
     def _unlock_file(fh: IO[str]) -> None:
@@ -133,4 +134,4 @@ class ProfileLock:
             msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
         else:
             import fcntl
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)  # type: ignore[attr-defined]

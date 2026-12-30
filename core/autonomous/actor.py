@@ -475,7 +475,7 @@ class AutonomousActor:
         if dl_m:
             target_label = dl_m.group(1).strip()
             resolved = HierarchicalResolver.resolve(page, f"click {target_label}", knowledge_store=knowledge_store, provider=provider)
-            if not resolved:
+            if not resolved or resolved.locator is None:
                 return BotResult(success=False, error=f"Could not find download target '{target_label}'", action="download", duration_seconds=round(time.perf_counter() - start_time, 3))
             try:
                 dl = download_via_click(page, resolved.locator, output_dir=output_dir)
@@ -495,7 +495,7 @@ class AutonomousActor:
             src_label, dst_label = drag_m.group(1).strip(), drag_m.group(2).strip()
             src_res = HierarchicalResolver.resolve(page, f"click {src_label}", knowledge_store=knowledge_store, provider=provider)
             dst_res = HierarchicalResolver.resolve(page, f"click {dst_label}", knowledge_store=knowledge_store, provider=provider)
-            if not src_res or not dst_res:
+            if not src_res or not dst_res or src_res.locator is None or dst_res.locator is None:
                 return BotResult(success=False, error=f"Could not resolve drag endpoints '{src_label}' -> '{dst_label}'", action="drag", duration_seconds=round(time.perf_counter() - start_time, 3))
             try:
                 dr = drag_and_drop(src_res.locator, dst_res.locator)

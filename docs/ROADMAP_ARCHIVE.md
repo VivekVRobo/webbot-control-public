@@ -227,7 +227,7 @@ graph TD
 | **Browser Core** | [`core/browser.py`](../core/browser.py) | **Enhance** | Implement N+1 Tab Invariance, Detached Windows Subprocesses, CDP auto-reconnect. |
 | **Base Bot** | [`core/base_bot.py`](../core/base_bot.py) | **Enhance** | Wire Universal Obstacle Sweeper, In-Browser V8 Evaluations, and 4-tier click escalation. |
 | **Remediator** | [`core/durability/autonomous_remediator.py`](../core/durability/autonomous_remediator.py) | **Enhance** | Add AI platform-specific upsell & trial popups ("Stay on free", "Upgrade"). |
-| **State Machine** | [`core/engine/jobs.py`](../core/engine/jobs.py) | **Refactor** | Decouple transient UI errors from fatal stops; add Smart Quota Cooldown sleep. |
+| **State Machine** | `core/engine/jobs.py` *(historical ref)* | **Refactor** | Decouple transient UI errors from fatal stops; add Smart Quota Cooldown sleep. |
 | **Locators** | [`core/locators/engine.py`](../core/locators/engine.py) | **Connect** | Connect cache vault to all bots and persist successful selectors automatically. |
 | **Canary Suite** | `scripts/canary_audit.py` | **Create** | Daily 30-second multi-app preflight probe and health scorecard. |
 

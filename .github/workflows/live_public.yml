@@ -7,14 +7,15 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   public-canary:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -27,13 +28,11 @@ jobs:
         continue-on-error: true
         run: pytest -m live_public -v
       - name: Audit all 23 public (auth_req=False) adapters read-only
-        run: |
-          python scripts/canary_batch_audit.py \
-            --public-only --limit 0 --headless \
-            --output data/public_canary.json
-      - name: Write Markdown summary
+        run: python scripts/canary_batch_audit.py --public-only --limit 0 --headless --output data/public_canary.json
+      - name: Generate status matrix preview & step summary
         if: always()
         run: |
+          python scripts/generate_adapter_status.py --canary data/public_canary.json --date "$(date -u +%Y-%m-%d)" --env "GitHub Actions ubuntu-latest" --output data/ADAPTER_STATUS_PREVIEW.md
           python -c "
           import json, os, pathlib
           p = pathlib.Path('data/public_canary.json')
@@ -53,10 +52,42 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
               fh.write('\n'.join(lines) + '\n')
           "
-      - name: Upload canary report artifact
+      - name: Open or update drift alert issue on selector_drift
         if: always()
-        uses: actions/upload-artifact@v4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -c "
+          import json, pathlib, subprocess
+          p = pathlib.Path('data/public_canary.json')
+          if not p.exists():
+              raise SystemExit(0)
+          rep = json.loads(p.read_text(encoding='utf-8'))
+          drifted = [r for r in rep.get('results', []) if r.get('status') == 'selector_drift']
+          if not drifted:
+              print('No selector_drift detected; skipping issue alert.')
+              raise SystemExit(0)
+          title = 'Canary Drift Alert (Live Public Adapters)'
+          body_lines = ['Automated weekly public canary detected **selector drift**:', '']
+          for r in drifted:
+              body_lines.append(f\"- \`{r['app_id']}\`: \`{r['status']}\` ({r.get('active_url', '')})\")
+          body_lines.extend(['', 'See the latest workflow run artifact \`public-canary-report\` for details.'])
+          body = '\n'.join(body_lines)
+          existing = subprocess.check_output(
+              ['gh', 'issue', 'list', '--state', 'open', '--search', f'in:title \"{title}\"', '--json', 'number', '--jq', '.[0].number'],
+              text=True,
+          ).strip()
+          if existing:
+              subprocess.run(['gh', 'issue', 'comment', existing, '--body', body], check=True)
+          else:
+              subprocess.run(['gh', 'issue', 'create', '--title', title, '--body', body, '--label', 'adapter'], check=True)
+          "
+      - name: Upload canary report & status matrix preview
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: public-canary-report
-          path: data/public_canary.json
+          path: |
+            data/public_canary.json
+            data/ADAPTER_STATUS_PREVIEW.md
           if-no-files-found: ignore

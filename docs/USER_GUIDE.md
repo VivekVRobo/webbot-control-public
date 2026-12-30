@@ -124,6 +124,21 @@ python bot.py dashboard --port 8765
 python bot.py mcp
 ```
 
+#### Copy-Paste MCP Client Config (Claude Desktop / Cursor / VS Code)
+Replace `/abs/path/to/webbot-control-public` with your local clone path (use `.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on macOS/Linux):
+
+```json
+{
+  "mcpServers": {
+    "webbot-control": {
+      "command": "/abs/path/to/webbot-control-public/.venv/bin/python",
+      "args": ["/abs/path/to/webbot-control-public/bot.py", "mcp"],
+      "cwd": "/abs/path/to/webbot-control-public"
+    }
+  }
+}
+```
+
 ### Windows-only native desktop control
 ```powershell
 pip install -e ".[desktop]"

@@ -40,6 +40,7 @@ class OmniController:
             return self._bot.page
         if self._page is None and self._bot is not None:
             self._page = self._bot.start()
+        assert self._page is not None
         return self._page
 
     def click(self, target: str, exact: bool = False) -> BotResult:
@@ -107,17 +108,17 @@ class OmniController:
                 continue
 
         # 3. Scan DOM elements via DeepUIScanner
-        elements = DeepUIScanner.scan_buttons(self.page)
-        for el in elements:
-            if target.lower() in el.label.lower():
+        ui_elements = DeepUIScanner.scan_buttons(self.page)
+        for ui_el in ui_elements:
+            if target.lower() in ui_el.label.lower():
                 try:
-                    loc = self.page.locator(el.selector).first
+                    loc = self.page.locator(ui_el.selector).first
                     if loc.count() > 0 and loc.is_visible():
                         HumanMovement.human_click(self.page, loc)
                         time.sleep(0.6)
                         url_after = getattr(self.page, "url", "")
                         title = self.page.title() if hasattr(self.page, "title") else ""
-                        msg = f"Clicked button '{el.label}'"
+                        msg = f"Clicked button '{ui_el.label}'"
                         if url_after and url_after != url_before:
                             msg += f" → Navigated to: {url_after}\n  Page Title: '{title}'"
                         return BotResult(

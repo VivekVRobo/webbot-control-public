@@ -123,7 +123,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                     from chatgpt.engine.locking import EngineLock
                     from chatgpt.engine.state import StateStore as ChatGPTStateStore
                     cfg = default_config()
-                    with EngineLock(cfg.lock_path, cfg.profile_dir, "2.1.0"):
+                    with EngineLock(cfg.lock_path, cfg.profile_dir, "2.0.0"):
                         cg_store = ChatGPTStateStore(cfg)
                         try:
                             report["chatgpt_reconciled"] = {

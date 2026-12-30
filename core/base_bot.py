@@ -302,6 +302,8 @@ class BaseWebAppBot(ABC):
                 from core.durability.autonomous_remediator import AutonomousRemediator
                 from core.durability.diagnostic_reasoner import DiagnosticReasoner
 
+                if self.page is None:
+                    raise
                 target_hint = kwargs.get("target") or kwargs.get("name") or kwargs.get("selector") or ""
                 report = DiagnosticReasoner.diagnose_action_failure(self.page, target_hint, action=action, error=exc)
                 remediated = AutonomousRemediator.remediate(self.page, report, target_hint)

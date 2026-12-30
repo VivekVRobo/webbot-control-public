@@ -79,7 +79,7 @@ def copy_to_clipboard(text: str) -> bool:
         import pyperclip
         pyperclip.copy(text)
         return True
-    except Exception as _exc:  # noqa: BLE001
+    except (ImportError, OSError, RuntimeError) as _exc:
         log.debug("Ignored error: %r", _exc)
     try:
         import subprocess

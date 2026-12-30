@@ -65,3 +65,9 @@ def _isolate_learning_db(tmp_path, monkeypatch):
     """Redirect default TrajectoryStore DB path to temp storage during pytest."""
     from core.learning import trajectory_store as ts_mod
     monkeypatch.setattr(ts_mod, "DEFAULT_LEARNING_DB", tmp_path / "learning.db")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_dashboard_token(monkeypatch):
+    """Ensure host WEBBOT_DASHBOARD_TOKEN does not break dashboard auth tests."""
+    monkeypatch.delenv("WEBBOT_DASHBOARD_TOKEN", raising=False)

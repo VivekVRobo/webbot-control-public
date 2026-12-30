@@ -299,11 +299,13 @@ def test_end_to_end_self_healing_persistence_flow(browser_page):
     assert sync_count == 2
 
 
-def test_omni_controller_across_10_app_adapters(browser_page):
+def test_omni_controller_across_10_app_adapters(browser_page, monkeypatch):
     """
     Scenario: Verify that 10 diverse app adapters across AI, Dev, and Productivity
     seamlessly support OmniController and ResilientActor.
     """
+    import time as _time
+    monkeypatch.setattr(_time, "sleep", lambda _s: None)
     sample_app_ids = [
         "chatgpt", "claude", "gemini", "deepseek",
         "github", "asana", "coda", "airtable",

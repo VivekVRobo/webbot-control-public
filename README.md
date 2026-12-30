@@ -40,6 +40,21 @@ python bot.py scaffold --app example_app --category productivity --name "Example
 
 ---
 
+### Example Output (Fresh Clone, Live Run)
+
+```text
+$ python bot.py doctor --system
+{"registered_apps": 131, "browsers": {"chrome": "...", "brave": "...", "edge": "..."}}
+
+$ python bot.py do https://en.wikipedia.org "search Python programming" --headless --dry-run
+{"success": true, "status": "completed", "final_url": "https://en.wikipedia.org/wiki/Python_(programming_language)", "plan_saved_to": null}
+
+$ python bot.py workflow wikipedia_search --var query=Playwright --headless
+Mission completed | Jobs: 1/1 completed
+  text: Playwright
+  text: A playwright or dramatist is a person who writes a script for plays...
+```
+
 ## Coverage Transparency
 
 All 131 registered adapters under `apps/` implement the shared `BaseWebAppBot` contract and stay aligned 1:1 with `core/runtime/capabilities.py` (`APP_CAPABILITIES`) and `core/policy/rate_limiter.py` (`SERVICE_POLICIES`), enforced in CI.
@@ -51,7 +66,7 @@ All 131 registered adapters under `apps/` implement the shared `BaseWebAppBot` c
 | **Live Public (23)** | Public unauthenticated sites (`auth_req=False`) | Weekly canary (`scripts/canary_batch_audit.py --public-only --limit 0`); **2026-12-29 CI `ubuntu-latest`:** `17 ok`, `5 cloudflare_blocked`, `1 error` (`behance` HTTP failure) — `0` selector drift |
 | **Remaining (~103)** | Rest of the 131-app catalog in `apps/` | Mock/contract-tested only — selectors may drift; verification PRs welcome |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to mark or refresh an adapter against a live site.
+See [docs/ADAPTER_STATUS.md](docs/ADAPTER_STATUS.md) for the live auto-generated 131-app table and [CONTRIBUTING.md](CONTRIBUTING.md) for how to mark or refresh an adapter against a live site.
 
 ---
 
@@ -91,7 +106,7 @@ webbot-control/
 │   └── stealth/           # Paced input & basic Playwright session consistency helpers
 ├── chatgpt/               # Dedicated multi-capability ChatGPT engine & CLI
 ├── config/                # canaries.example.yaml (copy to gitignored canaries.yaml)
-├── docs/                  # USER_GUIDE.md & archived roadmap notes
+├── docs/                  # USER_GUIDE.md, ADAPTER_STATUS.md & archived roadmap notes
 ├── scripts/               # Canary audit & benchmark utilities
 ├── workflows/             # YAML templates + public-site learned workflow recipes
 └── tests/                 # Unit, contract, adversarial, and opt-in live benchmark suites

@@ -25,7 +25,7 @@ class AnnotatedImage:
     has_grid: bool = False
 
 
-def _load_font(size: int = 14) -> ImageFont.ImageFont:
+def _load_font(size: int = 14) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
         return ImageFont.truetype("arial.ttf", size)
     except Exception:  # noqa: BLE001
