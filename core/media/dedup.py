@@ -46,6 +46,15 @@ class ArtifactDeduplicator:
         if self.conn is not None:
             self._ensure_table()
 
+    def staged_copy(self) -> ArtifactDeduplicator:
+        """Stage one job against the last committed in-memory campaign index."""
+        if self.conn is not None:
+            raise ValueError("Staging requires an in-memory index")
+        copy = ArtifactDeduplicator(max_distance=self.max_distance)
+        copy._mem_sha = self._mem_sha.copy()
+        copy._mem_ahash = self._mem_ahash.copy()
+        return copy
+
     def _ensure_table(self) -> None:
         if self.conn is None:
             return

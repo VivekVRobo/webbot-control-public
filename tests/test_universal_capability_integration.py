@@ -283,7 +283,7 @@ def test_campaign_runner_manifest_rotation_pause_resume_dedup_and_cli(tmp_path: 
             success=True,
             goal=row["goal"],
             status="completed",
-            extracted_data=[{"path": str(art_file), "sha256": "abc"}],
+            extracted_data=[{"path": str(art_file)}],
             playbooks=["knowledge_docs"],
         )
 
@@ -292,10 +292,10 @@ def test_campaign_runner_manifest_rotation_pause_resume_dedup_and_cli(tmp_path: 
     assert sum1.status == "paused_captcha" and sum1.completed == 1 and sum1.paused == 1
     assert store.get_mission(mid) is not None  # visible to `bot.py mission list` / dashboard
 
-    # Resume same mission -> finishes j2 & j3, rotates tab after 2 items, flags duplicate PNG!
+    # Resume same mission -> rejects j2 and j3 because both repeat the completed image.
     runner.create_or_resume_mission("test_camp", jobs[:3], mission_id=mid, retry_failed=True)
     sum2 = runner.run(mission_id=mid, page_factory=_mk_page, page_closer=_close_page, item_executor=_exec)
-    assert sum2.status == "completed" and sum2.completed == 2
+    assert sum2.status == "completed_with_failures" and sum2.completed == 1 and sum2.failed == 2
     assert sum2.skipped_duplicates == 2  # both j2 & j3 match j1's PNG
     store.close()
 

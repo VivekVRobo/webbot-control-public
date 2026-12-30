@@ -104,7 +104,7 @@ class WebBotMCPServer:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "webbot-control", "version": "2.0.0"},
+                    "serverInfo": {"name": "webbot-control", "version": "2.1.0"},
                 },
             }
         if method == "tools/list":

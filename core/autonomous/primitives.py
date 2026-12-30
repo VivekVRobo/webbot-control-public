@@ -285,7 +285,11 @@ def download_via_click(
         locator.click(timeout=min(timeout_ms, 4000))
     download = dl_info.value
     suggested = download.suggested_filename or f"download_{int(time.time())}"
+    suggested = Path(suggested).name
     dest = out_dir / suggested
+    if dest.exists():
+        from uuid import uuid4
+        dest = out_dir / f"{uuid4().hex}_{suggested}"
     download.save_as(str(dest))
     size = dest.stat().st_size if dest.exists() else 0
     return {

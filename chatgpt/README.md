@@ -1,4 +1,4 @@
-# ChatGPT Browser Automation Engine (v2.0.0 — Maintenance-Only)
+# ChatGPT Browser Automation Engine (v2.1.0 — Maintenance-Only)
 
 > **Note:** This standalone `chatgpt/` engine is kept for legacy scripts and backwards compatibility. For new workflows, use the unified CLI: `python bot.py chatgpt send "<prompt>"` (see [root README](../README.md) and [USER_GUIDE](../docs/USER_GUIDE.md)).
 

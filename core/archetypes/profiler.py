@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
+from weakref import WeakKeyDictionary
+
+from playwright.sync_api import Page
 
 from core.archetypes.playbooks import select_playbooks
 from core.archetypes.profile import SiteCapabilities, SiteProfile
@@ -12,6 +16,22 @@ from core.errors import DOM_PROBE_ERRORS
 from core.runtime.capabilities import APP_CAPABILITIES
 
 log = logging.getLogger("core.archetypes.profiler")
+
+# Per-tab cache. Reloads and SPA mutations invalidate the document revision.
+_PROFILE_CACHE: WeakKeyDictionary[Page, tuple[str, float, str, dict[str, Any]]] = WeakKeyDictionary()
+_REVISION_JS = """() => {
+    const key = Symbol.for("webbot.profile.revision");
+    if (!document[key]) {
+        const state = {id: String(performance.timeOrigin) + ':' + Math.random(), revision: 0};
+        new MutationObserver(() => state.revision++).observe(document, {
+            subtree:true, childList:true, attributes:true, characterData:true
+        });
+        document[key] = state;
+    }
+    const state = document[key];
+    return state.id + ':' + state.revision + ':' + innerWidth + ':' + innerHeight;
+}"""
+
 
 _PROFILE_JS = """() => {
     const htmlEl = document.documentElement;
@@ -63,6 +83,9 @@ _PROFILE_JS = """() => {
     const listItemCount = document.querySelectorAll('main li, [role="listitem"], [role="list"] > *').length;
     const hasCardGridOrList = cardCount >= 3 || listItemCount >= 6;
 
+    const hasInfiniteScroll = Boolean(document.querySelector(
+        '[role="feed"], [data-infinite-scroll], [data-virtualized], [class*="infinite-scroll"]'
+    ));
     const hasPagination = Boolean(
         document.querySelector('a[rel="next"], link[rel="next"], [aria-label*="next" i], .pagination, .pager, .morelink')
     );
@@ -128,6 +151,7 @@ _PROFILE_JS = """() => {
         hasTable,
         hasCardGridOrList,
         hasPagination,
+        hasInfiniteScroll,
         hasMedia,
         hasCodeEditor,
         hasCanvas,
@@ -207,16 +231,26 @@ def profile_page(
     *,
     snapshot: Any | None = None,
     app_id: str = "",
+    use_cache: bool = True,
     has_json_api_traffic: bool = False,
 ) -> SiteProfile:
-    """Inspect a live Playwright Page once (<15ms) and return a composable SiteProfile."""
+    """Reuse structural signals for up to 15 seconds within the same unchanged document."""
     url = str((getattr(snapshot, "url", "") if snapshot is not None else "") or getattr(page, "url", "") or "")
     signals: dict[str, Any] = {}
     if hasattr(page, "evaluate"):
         try:
-            raw = page.evaluate(_PROFILE_JS)
-            if isinstance(raw, dict):
-                signals = raw
+            # Fresh probes are mandatory for safety decisions, even on a cache hit elsewhere.
+            revision = page.evaluate(_REVISION_JS) if use_cache and isinstance(page, Page) else ""
+            cached = _PROFILE_CACHE.get(page) if revision else None
+            now = time.monotonic()
+            if cached and cached[0] == url and now < cached[1] and cached[2] == revision:
+                signals = cached[3].copy()
+            else:
+                raw = page.evaluate(_PROFILE_JS)
+                if isinstance(raw, dict):
+                    signals = raw
+                    if revision:
+                        _PROFILE_CACHE[page] = (url, now + 15, revision, raw.copy())
         except DOM_PROBE_ERRORS as exc:
             log.debug("SITE_PROFILE_PROBE_FAILED url=%s error=%r", url, exc)
 

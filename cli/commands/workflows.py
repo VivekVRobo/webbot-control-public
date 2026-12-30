@@ -445,13 +445,17 @@ def cmd_mission(args: argparse.Namespace) -> int:
         from core.policy.safety_gate import SafetyGate
         from core.runtime.context import ExecutionContext
 
+        loaded = store.load_mission_object(args.mission_id)
+        if loaded and any(step.step_id == "campaign_goal" for step in loaded.workflow.steps):
+            print("Use campaign --manifest FILE --resume --mission-id ID for campaigns.", file=sys.stderr)
+            store.close()
+            return 2
         print(f"▶️  Resuming mission {args.mission_id}")
         store._conn.execute(
             "UPDATE jobs SET status = 'pending', claimed_by = NULL, lease_until = NULL WHERE mission_id = ? AND status IN ('failed', 'interrupted')",
             (args.mission_id,),
         )
         store._conn.commit()
-        loaded = store.load_mission_object(args.mission_id)
         if not loaded or not loaded.workflow.steps:
             store.update_mission_status(args.mission_id, "pending")
             print("   Legacy mission lacks persisted workflow steps; jobs reset to pending.")
@@ -559,10 +563,20 @@ def cmd_campaign(args: argparse.Namespace) -> int:
     from core.policy.safety_gate import SafetyGate
     from core.state.sqlite_store import SQLiteStateStore
 
+    app_id = getattr(args, "app", "") or "universal"
+    default_url = getattr(args, "url", "") or ""
+    if app_id != "universal":
+        if not registry.is_registered(app_id):
+            print("ERROR: Unknown app ID", file=sys.stderr)
+            return 2
+        default_url = default_url or registry.get_adapter(app_id).default_url
+    if args.resume != bool(args.mission_id) or ((args.retry_failed or args.skip_reviewed) and not args.resume):
+        print("ERROR: Resume needs both --resume and --mission-id. --retry-failed and --skip-reviewed require resume.", file=sys.stderr)
+        return 2
     try:
         jobs = load_campaign_manifest(
             args.manifest,
-            default_url=getattr(args, "url", "") or "",
+            default_url=default_url,
             goal_template=getattr(args, "goal_template", "") or "",
             limit=int(getattr(args, "count", 0) or 0),
         )
@@ -581,10 +595,10 @@ def cmd_campaign(args: argparse.Namespace) -> int:
         safety_gate=gate,
         dedup_enabled=bool(getattr(args, "dedup", False)),
         max_per_session=int(getattr(args, "max_per_session", 15)),
+        max_retries=args.max_retries,
         inter_job_delay_s=float(getattr(args, "delay", 0.0) or 0.0),
         output_dir=getattr(args, "output_dir", "./output/campaign"),
     )
-    app_id = getattr(args, "app", "") or "universal"
     mission_id = getattr(args, "mission_id", "") or ""
     try:
         if getattr(args, "dry_run", False):
@@ -598,6 +612,7 @@ def cmd_campaign(args: argparse.Namespace) -> int:
             mission_id=mission_id if getattr(args, "resume", False) else "",
             app_id=app_id,
             retry_failed=bool(getattr(args, "retry_failed", False)),
+            skip_reviewed=args.skip_reviewed,
         )
         raw_b = getattr(args, "browser", None) or "chrome"
         b_choice = "edge" if raw_b == "msedge" else raw_b
@@ -619,11 +634,14 @@ def cmd_campaign(args: argparse.Namespace) -> int:
                 page_factory=ctx.new_page,
                 page_closer=lambda pg: pg.close(),
                 app_id=app_id,
-                enforce_rate_limit=(app_id != "universal"),
+                enforce_rate_limit=True,
             )
             print(json.dumps(summary.to_dict(), indent=2))
             return 0 if summary.status == "completed" else 1
         finally:
             browser.close()
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     finally:
         store.close()

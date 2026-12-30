@@ -29,10 +29,11 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         headless=getattr(args, "headless", False),
     )
     try:
-        print("=" * 70)
-        print(f"🔍 INSPECTING WEBPAGE: {args.url}")
-        print(f"   Browser:  {b_choice.upper()} (headless={getattr(args, 'headless', False)})")
-        print("=" * 70)
+        stream = sys.stderr if getattr(args, "profile_only", False) else sys.stdout
+        print("=" * 70, file=stream)
+        print(f"🔍 INSPECTING WEBPAGE: {args.url}", file=stream)
+        print(f"   Browser:  {b_choice.upper()} (headless={getattr(args, 'headless', False)})", file=stream)
+        print("=" * 70, file=stream)
         page = browser.start()
         page.goto(args.url, wait_until="domcontentloaded")
         time.sleep(2.0)
@@ -276,6 +277,8 @@ def cmd_do(args: argparse.Namespace) -> int:
                         "plan_key": cached["plan_key"],
                         "workflow_path": cached["workflow_path"],
                         "final_url": replay_res.final_url,
+                        "site_profile": getattr(replay_res, "site_profile", None),
+                        "playbooks": getattr(replay_res, "playbooks", []),
                         "steps": replay_res.steps,
                         "extracted_data": replay_res.extracted_data,
                         "error": replay_res.error,
@@ -289,6 +292,8 @@ def cmd_do(args: argparse.Namespace) -> int:
                         "cache_hit": True,
                         "planner_used": False,
                         "final_url": replay_res.final_url,
+                        "site_profile": getattr(replay_res, "site_profile", None),
+                        "playbooks": getattr(replay_res, "playbooks", []),
                         "steps": replay_res.steps,
                         "error": f"{replay_res.error} (re-run with --planner claude to heal & refresh cache)",
                     }, indent=2))
@@ -350,6 +355,8 @@ def cmd_do(args: argparse.Namespace) -> int:
             "planner_used": planner_provider is not None,
             "plan_saved_to": str(saved_path) if saved_path else None,
             "final_url": res.final_url,
+            "site_profile": getattr(res, "site_profile", None),
+            "playbooks": getattr(res, "playbooks", []),
             "steps": res.steps,
             "extracted_data": res.extracted_data,
             "error": res.error,

@@ -88,6 +88,7 @@ class SafetyGate:
         *,
         idempotency_key: str = "",
         operator_approved: bool = False,
+        confirm_mutating: bool = False,
     ) -> SafetyDecision:
         url_dec = self.check_url(url)
         if not url_dec.allowed:
@@ -97,9 +98,18 @@ class SafetyGate:
             return SafetyDecision(allowed=False, risk=RiskLevel.IRREVERSIBLE, reason=f"Duplicate idempotency_key '{idempotency_key}'")
 
         risk = classify_risk(action, intent)
+        # On a sensitive surface, ambiguous clicks and keyboard submits need a decision too.
+        guarded = confirm_mutating and (
+            risk != RiskLevel.READ or action in {"click", "press", "submit", "drag", "capability"}
+            or (action == "auto" and not re.match(r"^(?:extract|scrape|scroll|wait)\b", intent.strip(), re.IGNORECASE))
+        )
+        if guarded and risk == RiskLevel.READ:
+            risk = RiskLevel.WRITE_REVERSIBLE
         if self.dry_run and risk != RiskLevel.READ:
             return SafetyDecision(allowed=False, risk=risk, reason="Dry-run mode blocks mutating actions")
 
+        if guarded and not operator_approved:
+            return SafetyDecision(False, risk, requires_confirmation=True, reason="Sensitive page requires confirmation")
         if risk == RiskLevel.IRREVERSIBLE and self.confirm_irreversible and not operator_approved:
             return SafetyDecision(
                 allowed=False,
