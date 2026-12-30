@@ -13,6 +13,7 @@ from typing import Any, ClassVar
 from playwright.sync_api import Frame, Locator, Page
 
 from core.durability.diagnostic_reasoner import DiagnosticReport, RemediationStrategy
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 
 log = logging.getLogger("core.durability.remediator")
 
@@ -23,7 +24,7 @@ def _is_page_open(page: Any) -> bool:
     if hasattr(page, "is_closed"):
         try:
             return not page.is_closed()
-        except Exception:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS:
             return False
     return True
 
@@ -128,7 +129,7 @@ class AutonomousRemediator:
             }""")
             if cleaned:
                 cleared_any = True
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
 
         # Fast check for upsell / free plan / announcement buttons
@@ -141,7 +142,7 @@ class AutonomousRemediator:
                     time.sleep(0.2)
                     cleared_any = True
                     break
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -157,7 +158,7 @@ class AutonomousRemediator:
                         time.sleep(0.2)
                         cleared_any = True
                         break
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -167,7 +168,7 @@ class AutonomousRemediator:
             ov = dismiss_blocking_overlays(page)
             if ov.dismissed:
                 cleared_any = True
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("PRIVACY_OVERLAY_SWEEP_ERR error=%r", exc)
 
         return cleared_any
@@ -190,27 +191,27 @@ class AutonomousRemediator:
         try:
             loc.click(timeout=1500)
             return True
-        except Exception as exc1:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc1:
             log.debug("TIER_1_CLICK_FAILED error=%r; escalating to Tier 2 (Synthetic JS)", exc1)
 
         # Tier 2: Synthetic JS Dispatch (dispatches directly to DOM element, immune to occluding overlays/headers)
         try:
             if cls.synthetic_click(page, loc):
                 return True
-        except Exception as exc2:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc2:
             log.debug("TIER_2_SYNTHETIC_CLICK_FAILED error=%r; escalating to Tier 3 (force=True)", exc2)
 
         # Tier 3: Forced Click (bypasses actionability checks)
         try:
             loc.click(force=True, timeout=1000)
             return True
-        except Exception as exc3:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc3:
             log.debug("TIER_3_FORCE_CLICK_FAILED error=%r; escalating to Tier 4 (CDP coords)", exc3)
 
         # Tier 4: CDP Coordinate Click
         try:
             return cls.coordinate_click(page, loc)
-        except Exception as exc4:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc4:
             log.warning("ALL_4_TIERS_CLICK_FAILED error=%r", exc4)
 
         return False
@@ -278,7 +279,7 @@ class AutonomousRemediator:
                 time.sleep(2.0)
                 return True
 
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.warning("REMEDIATION_EXECUTION_ERROR strategy=%s error=%r", strat, exc)
 
         return False
@@ -300,7 +301,7 @@ class AutonomousRemediator:
                 inner.click();
                 return true;
             }""", [host_selector, inner_selector]))
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.warning("PIERCE_SHADOW_DOM_CLICK_FAILED host=%s inner=%s error=%r", host_selector, inner_selector, exc)
             return False
 
@@ -334,7 +335,7 @@ class AutonomousRemediator:
                 }
                 return searchShadow(document);
             }""", inner_selector))
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.warning("SHADOW_ROOT_CLICK_FAILED selector=%s error=%r", inner_selector, exc)
             return False
 
@@ -355,7 +356,7 @@ class AutonomousRemediator:
                     time.sleep(0.3)
                     clicked_any = True
                     break
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -386,7 +387,7 @@ class AutonomousRemediator:
             if removed or clicked_any:
                 log.info("COOKIE_BANNER_DISMISSED_SUCCESSFULLY")
                 return True
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
 
         return clicked_any
@@ -406,7 +407,7 @@ class AutonomousRemediator:
                     btn.click(timeout=1200)
                     time.sleep(0.3)
                     return True
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -415,7 +416,7 @@ class AutonomousRemediator:
             page.keyboard.press("Escape")
             time.sleep(0.3)
             return True
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
 
         return False
@@ -449,7 +450,7 @@ class AutonomousRemediator:
             if neutralized:
                 log.info("NEUTRALIZED_OVERLAY_BACKDROPS")
                 return True
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("BACKDROP_NEUTRALIZATION_FAILED error=%r", exc)
 
         return False
@@ -467,7 +468,7 @@ class AutonomousRemediator:
                 document.body.style.setProperty('position', 'static', 'important');
             }""")
             return True
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     @classmethod
@@ -486,7 +487,7 @@ class AutonomousRemediator:
                 target.evaluate("el => el.scrollIntoView({behavior: 'instant', block: 'center', inline: 'center'})")
             time.sleep(0.2)
             return True
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("SCROLL_AND_CENTER_FAILED error=%r", exc)
             return False
 
@@ -503,7 +504,7 @@ class AutonomousRemediator:
                 loc = frame.locator(selector).first
                 if loc.count() > 0:
                     return frame, loc
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -539,7 +540,7 @@ class AutonomousRemediator:
                     if (typeof el.click === 'function') el.click();
                     return true;
                 }""")
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("SYNTHETIC_CLICK_FAILED error=%r", exc)
             return False
 
@@ -615,7 +616,7 @@ class AutonomousRemediator:
                     }""",
                     text,
                 )
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("SYNTHETIC_TYPE_FAILED error=%r", exc)
             return False
 
@@ -653,7 +654,7 @@ class AutonomousRemediator:
                 if box:
                     target_x = box["x"] + box["width"] / 2
                     target_y = box["y"] + box["height"] / 2
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
 
         if target_x > 0 and target_y > 0:
@@ -662,7 +663,7 @@ class AutonomousRemediator:
                 page.mouse.click(target_x, target_y)
                 time.sleep(0.2)
                 return True
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as exc:
                 log.debug("COORDINATE_CLICK_FAILED error=%r", exc)
 
         return False

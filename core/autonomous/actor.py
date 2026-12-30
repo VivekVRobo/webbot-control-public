@@ -27,6 +27,13 @@ from core.autonomous.verifier import EffectVerifier
 from core.base_bot import BotResult
 from core.diagnostics.trace import StepTrace
 from core.diagnostics.trace import recorder as trace_recorder
+from core.errors import (
+    DOM_PROBE_ERRORS,
+    DOM_PROBE_RUNTIME_ERRORS,
+    DOM_PROBE_SQLITE_ERRORS,
+    PLAYWRIGHT_IO_ERRORS,
+    SQLITE_ERRORS,
+)
 from core.stealth.human_input import HumanMovement
 
 log = logging.getLogger("core.autonomous.actor")
@@ -48,11 +55,11 @@ def _controlled_fill(page: Page, locator: Locator, text: str) -> None:
 
     try:
         HumanMovement.human_click(page, locator, timeout=2000)
-    except Exception:  # noqa: BLE001
+    except DOM_PROBE_ERRORS:
         locator.click(timeout=2000)
     try:
         locator.fill(text, timeout=2500)
-    except Exception:  # noqa: BLE001
+    except DOM_PROBE_ERRORS:
         page.keyboard.press("Control+A")
         page.keyboard.press("Backspace")
         HumanMovement.type_text(locator, text)
@@ -72,7 +79,7 @@ def _controlled_fill(page: Page, locator: Locator, text: str) -> None:
                 }""",
                 text,
             )
-    except Exception as _exc:  # noqa: BLE001
+    except DOM_PROBE_ERRORS as _exc:
         log.debug("Ignored error: %r", _exc)
 
 
@@ -179,7 +186,7 @@ class AutonomousActor:
                 page.mouse.click(cx, cy)
                 try:
                     page.wait_for_load_state("domcontentloaded", timeout=2500)
-                except Exception as _exc:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
                 action_summary = f"Visual coordinate click at ({int(cx)}, {int(cy)}) via {resolved.resolution_tier}"
             else:
@@ -190,18 +197,18 @@ class AutonomousActor:
                     if resolved.action == "search":
                         try:
                             locator.press("Enter", timeout=1500)
-                        except Exception:  # noqa: BLE001
+                        except DOM_PROBE_ERRORS:
                             page.keyboard.press("Enter")
                         try:
                             page.wait_for_load_state("domcontentloaded", timeout=4000)
-                        except Exception as _exc:  # noqa: BLE001
+                        except DOM_PROBE_ERRORS as _exc:
                             log.debug("Ignored error: %r", _exc)
                     action_summary = f"Typed '{resolved.payload}' via {resolved.resolution_tier} ({resolved.selector})"
 
                 elif resolved.action == "select":
                     try:
                         locator.select_option(label=resolved.payload, timeout=click_timeout_ms)
-                    except Exception:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS:
                         locator.select_option(value=resolved.payload, timeout=click_timeout_ms)
                     action_summary = f"Selected '{resolved.payload}' via {resolved.resolution_tier} ({resolved.selector})"
 
@@ -214,14 +221,14 @@ class AutonomousActor:
                         try:
                             from core.autonomous.overlays import dismiss_blocking_overlays
                             dismiss_blocking_overlays(page)
-                        except Exception as _exc:  # noqa: BLE001
+                        except DOM_PROBE_ERRORS as _exc:
                             log.debug("Ignored error: %r", _exc)
                     elif click_strategy == "human_click":
                         try:
                             HumanMovement.human_click(page, locator, timeout=click_timeout_ms)
                             action_summary = f"Clicked (human) via {resolved.resolution_tier} ({resolved.selector})"
                             new_page, popup_opened = page, False
-                        except Exception:  # noqa: BLE001
+                        except DOM_PROBE_ERRORS:
                             new_page, popup_opened = click_handling_popup(page, locator, popup_timeout_ms=1000, click_timeout_ms=click_timeout_ms)
                     elif click_strategy == "js_click_last_resort":
                         locator.evaluate("el => el.click()")
@@ -236,7 +243,7 @@ class AutonomousActor:
                             popup_holder["popup_opened"] = True
                     try:
                         new_page.wait_for_load_state("domcontentloaded", timeout=3000)
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                     if not action_summary:
                         action_summary = (
@@ -245,7 +252,7 @@ class AutonomousActor:
                             else f"Clicked via {resolved.resolution_tier} ({resolved.selector})"
                         )
 
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_RUNTIME_ERRORS as exc:
             dispatch_err = exc
             log.warning("AUTONOMOUS_DISPATCH_FAILED instruction=%r error=%r, checking overlays / escalating", instruction, exc)
             # First: safely dismiss blocking cookie/consent/promo overlays and retry once if intercepted
@@ -260,7 +267,7 @@ class AutonomousActor:
                             locator.click(timeout=2500)
                             dispatch_err = None
                             action_summary = f"Dismissed overlay ({', '.join(ov.actions)}) and clicked {resolved.selector}"
-                    except Exception as ov_err:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as ov_err:
                         log.debug("OVERLAY_RETRY_FAILED error=%r", ov_err)
             if dispatch_err is not None:
                 try:
@@ -277,14 +284,14 @@ class AutonomousActor:
                         if res.success:
                             dispatch_err = None
                             action_summary = res.text
-                except Exception as esc_err:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as esc_err:
                     log.debug("RESILIENT_ESCALATION_FAILED error=%r", esc_err)
 
         if dispatch_err is not None:
             if knowledge_store is not None and resolved.resolution_tier in ("tier0_cache", "tier0_bandit"):
                 try:
                     knowledge_store.record_outcome(initial_url, intent_key, resolved.selector, success=False)
-                except Exception as _exc:  # noqa: BLE001
+                except SQLITE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
             dur_s = round(time.perf_counter() - start_time, 3)
             trace_recorder.record(StepTrace(
@@ -341,7 +348,7 @@ class AutonomousActor:
                     role=resolved.element.role if resolved.element else "",
                     accessible_name=resolved.element.name if resolved.element else resolved.target_query,
                 )
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_SQLITE_ERRORS as exc:
                 log.debug("KNOWLEDGE_RECORD_ERR error=%r", exc)
 
         dur_s = round(time.perf_counter() - start_time, 3)
@@ -425,7 +432,7 @@ class AutonomousActor:
                         page.wait_for_timeout(1500)
                         page.reload(wait_until="domcontentloaded", timeout=10000)
                         extracted = extract_structured(page, kind=kind, list_mode=list_mode)
-                except Exception as _exc:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
             return BotResult(
                 success=True,
@@ -467,7 +474,7 @@ class AutonomousActor:
                     action="upload",
                     duration_seconds=round(time.perf_counter() - start_time, 3),
                 )
-            except Exception as exc:  # noqa: BLE001
+            except PLAYWRIGHT_IO_ERRORS as exc:
                 return BotResult(success=False, error=str(exc), action="upload", duration_seconds=round(time.perf_counter() - start_time, 3))
 
         # 5. Download via click
@@ -486,7 +493,7 @@ class AutonomousActor:
                     action="download",
                     duration_seconds=round(time.perf_counter() - start_time, 3),
                 )
-            except Exception as exc:  # noqa: BLE001
+            except PLAYWRIGHT_IO_ERRORS as exc:
                 return BotResult(success=False, error=str(exc), action="download", duration_seconds=round(time.perf_counter() - start_time, 3))
 
         # 6. Drag and drop
@@ -506,7 +513,7 @@ class AutonomousActor:
                     action="drag",
                     duration_seconds=round(time.perf_counter() - start_time, 3),
                 )
-            except Exception as exc:  # noqa: BLE001
+            except PLAYWRIGHT_IO_ERRORS as exc:
                 return BotResult(success=False, error=str(exc), action="drag", duration_seconds=round(time.perf_counter() - start_time, 3))
 
         return None

@@ -76,7 +76,7 @@ def cmd_chain(args: argparse.Namespace) -> int:
         try:
             bot.start()
             page = bot.page
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # boundary: fallback to failed start message for arbitrary adapter start() errors
             page = None
             bot = None
     else:

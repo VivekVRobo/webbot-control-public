@@ -11,6 +11,7 @@ from typing import Any
 
 from playwright.sync_api import Locator, Page
 
+from core.errors import DOM_PROBE_ERRORS
 from core.stealth import HumanMovement
 
 log = logging.getLogger("core.omni.settings")
@@ -48,7 +49,7 @@ class SettingsEngine:
                         break
                 if target:
                     break
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -75,7 +76,7 @@ class SettingsEngine:
             else:
                 log.info("SETTING_ALREADY_IN_DESIRED_STATE name=%s state=%s", setting_name, enable)
                 return True
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.error("SETTING_TOGGLE_ERROR name=%s error=%r", setting_name, exc)
             return False
 
@@ -94,7 +95,7 @@ class SettingsEngine:
         if hasattr(page, "get_by_label"):
             try:
                 candidate_locators.append(page.get_by_label(field_name, exact=False))
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
 
         target: Locator | None = None
@@ -103,7 +104,7 @@ class SettingsEngine:
                 if loc.count() > 0 and loc.first.is_visible():
                     target = loc.first
                     break
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -118,7 +119,7 @@ class SettingsEngine:
             HumanMovement.type_text(target, value)
             time.sleep(0.3)
             return True
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.error("SETTING_TEXT_FIELD_ERROR name=%s error=%r", field_name, exc)
             return False
 
@@ -139,7 +140,7 @@ class SettingsEngine:
                 if loc.count() > 0 and loc.first.is_visible():
                     target = loc.first
                     break
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -165,7 +166,7 @@ class SettingsEngine:
                     time.sleep(0.2)
                     page.keyboard.press("Enter")
                     return True
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.error("SETTING_SELECT_ERROR name=%s error=%r", field_name, exc)
             return False
 
@@ -212,6 +213,6 @@ class SettingsEngine:
         }"""
         try:
             return page.evaluate(DUMP_SCRIPT)
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.error("DUMP_SETTINGS_ERROR error=%r", exc)
             return {}

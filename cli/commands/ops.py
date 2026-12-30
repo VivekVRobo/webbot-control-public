@@ -6,6 +6,8 @@ import json
 import logging
 import sys
 
+from core.errors import SQLITE_ERRORS
+
 log = logging.getLogger(__name__)
 
 def cmd_dashboard(args: argparse.Namespace) -> int:
@@ -72,7 +74,7 @@ def cmd_desktop(args: argparse.Namespace) -> int:
                 from core.learning import ThompsonBandit, TrajectoryStore
                 d_ts = TrajectoryStore()
                 d_bandit = ThompsonBandit(d_ts)
-            except Exception:  # noqa: BLE001
+            except SQLITE_ERRORS:
                 d_ts = None
                 d_bandit = None
         try:

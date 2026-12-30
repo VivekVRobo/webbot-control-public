@@ -16,6 +16,7 @@ from playwright.sync_api import Locator, Page
 from core.base_bot import BotResult
 from core.durability.autonomous_remediator import AutonomousRemediator
 from core.durability.diagnostic_reasoner import DiagnosticReasoner, FailureReason, RemediationStrategy
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_IO_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 from core.locators.engine import locators
 from core.stealth import HumanMovement
 
@@ -28,7 +29,7 @@ def _is_page_open(page: Any) -> bool:
     if hasattr(page, "is_closed"):
         try:
             return not page.is_closed()
-        except Exception:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS:
             return False
     return True
 
@@ -74,7 +75,7 @@ class ResilientActor:
                         action="click",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-        except Exception as t1_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t1_err:
             log.debug("TIER_1_CLICK_FAILED error=%r", t1_err)
 
         # ---------------------------------------------------------------------
@@ -93,7 +94,7 @@ class ResilientActor:
                         action="click",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-                except Exception as t2_err:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as t2_err:
                     log.debug("TIER_2_CLICK_FAILED error=%r", t2_err)
 
         # ---------------------------------------------------------------------
@@ -124,7 +125,7 @@ class ResilientActor:
                         action="click",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-        except Exception as t3_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t3_err:
             log.debug("TIER_3_CLICK_FAILED error=%r", t3_err)
 
         # ---------------------------------------------------------------------
@@ -144,7 +145,7 @@ class ResilientActor:
                     action="click",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t4_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t4_err:
             log.debug("TIER_4_CLICK_FAILED error=%r", t4_err)
 
         # ---------------------------------------------------------------------
@@ -161,7 +162,7 @@ class ResilientActor:
                         action="click",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-            except Exception as t5_err:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as t5_err:
                 log.debug("TIER_5_CLICK_FAILED error=%r", t5_err)
 
         # ---------------------------------------------------------------------
@@ -176,7 +177,7 @@ class ResilientActor:
                     action="click",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t6_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t6_err:
             log.debug("TIER_6_CLICK_FAILED error=%r", t6_err)
 
         # ---------------------------------------------------------------------
@@ -191,7 +192,7 @@ class ResilientActor:
                     action="click",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t7_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t7_err:
             log.debug("TIER_7_CLICK_FAILED error=%r", t7_err)
 
         # Total failure across all 7 tiers
@@ -239,7 +240,7 @@ class ResilientActor:
                     action="type",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t1_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t1_err:
             log.debug("TIER_1_TYPE_FAILED error=%r", t1_err)
 
         # ---------------------------------------------------------------------
@@ -259,7 +260,7 @@ class ResilientActor:
                         action="type",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-                except Exception as t2_err:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as t2_err:
                     log.debug("TIER_2_TYPE_FAILED error=%r", t2_err)
 
         # ---------------------------------------------------------------------
@@ -282,7 +283,7 @@ class ResilientActor:
                         action="type",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-        except Exception as t3_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t3_err:
             log.debug("TIER_3_TYPE_FAILED error=%r", t3_err)
 
         # ---------------------------------------------------------------------
@@ -304,7 +305,7 @@ class ResilientActor:
                     action="type",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t4_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t4_err:
             log.debug("TIER_4_TYPE_FAILED error=%r", t4_err)
 
         # ---------------------------------------------------------------------
@@ -323,7 +324,7 @@ class ResilientActor:
                         action="type",
                         duration_seconds=round(time.perf_counter() - start_t, 3),
                     )
-            except Exception as t5_err:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as t5_err:
                 log.debug("TIER_5_TYPE_FAILED error=%r", t5_err)
 
         # ---------------------------------------------------------------------
@@ -338,7 +339,7 @@ class ResilientActor:
                     action="type",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t6_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t6_err:
             log.debug("TIER_6_TYPE_FAILED error=%r", t6_err)
 
         # ---------------------------------------------------------------------
@@ -358,7 +359,7 @@ class ResilientActor:
                     action="type",
                     duration_seconds=round(time.perf_counter() - start_t, 3),
                 )
-        except Exception as t7_err:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as t7_err:
             log.debug("TIER_7_TYPE_FAILED error=%r", t7_err)
 
         return BotResult(
@@ -390,11 +391,11 @@ class ResilientActor:
                 if tag == "select":
                     loc.select_option(label=option)
                     return BotResult(success=True, text=f"Selected '{option}' in '{target_str}'", action="select")
-            except Exception:  # noqa: BLE001
+            except DOM_PROBE_ERRORS:
                 try:
                     loc.select_option(value=option)
                     return BotResult(success=True, text=f"Selected '{option}' in '{target_str}'", action="select")
-                except Exception as _exc:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
 
         # 2. Custom ARIA Combobox: Click trigger then click option
@@ -411,7 +412,7 @@ class ResilientActor:
                 if cand.count() > 0 and cand.is_visible():
                     cand.click(timeout=2500)
                     return BotResult(success=True, text=f"Selected custom option '{option}'", action="select")
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("CUSTOM_SELECT_FAILED error=%r", exc)
 
         return BotResult(
@@ -439,7 +440,7 @@ class ResilientActor:
 
         try:
             return page.locator(target).first
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return None
 
     @classmethod
@@ -470,7 +471,7 @@ class ResilientActor:
                 cand = factory()
                 if cand.count() > 0 and cand.first.is_visible():
                     return cand.first, sel_name
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -502,7 +503,7 @@ class ResilientActor:
                 cand = factory()
                 if cand.count() > 0 and cand.first.is_visible():
                     return cand.first, sel_name
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Skipping item after error: %r", _exc)
                 continue
 
@@ -517,5 +518,5 @@ class ResilientActor:
             return
         try:
             locators._on_success(element_key, winning_selector, locator)
-        except Exception as exc:  # noqa: BLE001
+        except PLAYWRIGHT_IO_ERRORS as exc:
             log.debug("RECORD_SUCCESS_FAILED error=%r", exc)

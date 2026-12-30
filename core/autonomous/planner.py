@@ -12,6 +12,7 @@ from playwright.sync_api import Page
 from core.autonomous.actor import AutonomousActor
 from core.autonomous.perception import PagePerceiver, PageSnapshot
 from core.autonomous.resolver import GroundingProvider
+from core.errors import DOM_PROBE_ERRORS, SQLITE_ERRORS
 from core.policy.safety_gate import SafetyGate
 from core.security.prompt_defense import sanitize_snapshot_for_llm
 
@@ -123,7 +124,7 @@ class AutonomousPlanner:
                     if attempt == 0 and is_transient:
                         try:
                             active_page.wait_for_timeout(1500)
-                        except Exception as _exc:  # noqa: BLE001
+                        except DOM_PROBE_ERRORS as _exc:
                             log.debug("Ignored error: %r", _exc)
                         continue
                     raise
@@ -132,7 +133,7 @@ class AutonomousPlanner:
             try:
                 from core.autonomous.stability import wait_for_dom_stable
                 wait_for_dom_stable(active_page, timeout_ms=max(1500, active_pol.nav_settle_ms + 2000), quiet_ms=min(1000, active_pol.nav_settle_ms))
-            except Exception as _exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
 
         from core.locators.knowledge_store import normalize_route
@@ -152,7 +153,7 @@ class AutonomousPlanner:
             if self.trajectory_store is not None and ep_id:
                 try:
                     self.trajectory_store.finish_episode(ep_id, status=status, ai_calls=ai_calls, safety_blocks=safety_blocks)
-                except Exception as _exc:  # noqa: BLE001
+                except SQLITE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
 
         planned_queue = split_goal_steps(goal) if self.planner_provider is None else []
@@ -207,7 +208,7 @@ class AutonomousPlanner:
                     try:
                         from core.autonomous.stability import wait_for_dom_stable
                         wait_for_dom_stable(active_page, timeout_ms=3000, quiet_ms=300)
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                     history.append({"step": step_idx, "action": "navigate", "intent": proposal.navigate_url, "verified": True, "url": active_page.url})
                     consecutive_failures = 0
@@ -310,7 +311,7 @@ class AutonomousPlanner:
                     res_order_choice = ranked[0]
                     if len(ranked) >= 2:
                         fallback_order = ranked[1]
-                except Exception as _exc:  # noqa: BLE001
+                except SQLITE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
             from dataclasses import replace
             step_pol_eff = replace(step_pol, resolution_order=res_order_choice)
@@ -332,11 +333,11 @@ class AutonomousPlanner:
                 if self.bandit is not None and reward_calc is not None:
                     try:
                         self.bandit.update(step_ctx, "resolution_order", res_order_choice, 0.0)
-                    except Exception as _exc:  # noqa: BLE001
+                    except SQLITE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                 try:
                     active_page.wait_for_timeout(step_pol.hydration_retry_ms)
-                except Exception as _exc:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
                 res_order_choice = fallback_order
                 step_pol_eff = replace(step_pol, resolution_order=fallback_order)
@@ -358,7 +359,7 @@ class AutonomousPlanner:
                 try:
                     from core.autonomous.stability import wait_for_dom_stable
                     wait_for_dom_stable(active_page, timeout_ms=max(1500, step_pol.nav_settle_ms + 2000), quiet_ms=min(1000, step_pol.nav_settle_ms))
-                except Exception as _exc:  # noqa: BLE001
+                except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
             if res.data.get("extracted"):
                 extracted_data.append(res.data["extracted"])
@@ -410,7 +411,7 @@ class AutonomousPlanner:
                         # Credit winning/failing resolution_order arm separately for transfer learning
                         if res.action not in ("scroll", "extract", "paginate", "upload", "download", "drag"):
                             self.bandit.update(step_ctx, "resolution_order", res_order_choice, rb.reward_01)
-                    except Exception as _exc:  # noqa: BLE001
+                    except SQLITE_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
 
             if res.success:

@@ -18,6 +18,7 @@ from playwright.sync_api import TimeoutError as PWTimeout
 from core.diagnostics.trace import StepTrace
 from core.diagnostics.trace import recorder as trace_recorder
 from core.engine.completion import CompletionEngine
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_IO_ERRORS, SQLITE_ERRORS
 from core.policy.safety_gate import SafetyGate
 from core.runtime.context import ExecutionContext
 from core.runtime.contracts import (
@@ -246,17 +247,17 @@ class StepExecutor:
             try:
                 if getattr(page, "url", "") != url_before:
                     break
-            except Exception:  # noqa: BLE001
+            except DOM_PROBE_ERRORS:
                 break
             time.sleep(0.15)
         try:
             page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             logger.debug("Ignored error: %r", _exc)
         try:
             from core.autonomous.stability import wait_for_dom_stable
             wait_for_dom_stable(page, timeout_ms=2000, quiet_ms=250)
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             logger.debug("Ignored error: %r", _exc)
 
     def _run_action(self, action: Action, ctx: ExecutionContext) -> dict:
@@ -416,7 +417,7 @@ class StepExecutor:
 
         except PWTimeout as e:
             return {"success": False, "error": f"Timeout: {e}"}
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001  # boundary: isolate adapter capability dispatch errors into step failure result
             return {"success": False, "error": f"{type(e).__name__}: {e}"}
 
     # ── Element Finding ───────────────────────────────────────────────
@@ -493,13 +494,13 @@ class StepExecutor:
                         if txt:
                             content = txt
                             break
-                    except Exception as _exc:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS as _exc:
                         logger.debug("Skipping item after error: %r", _exc)
                         continue
                 if not content and count > 0:
                     try:
                         content = loc.first.inner_text(timeout=2000)
-                    except Exception:  # noqa: BLE001
+                    except DOM_PROBE_ERRORS:
                         content = ""
                 return Artifact(
                     artifact_id=Artifact.new_id(),
@@ -620,7 +621,7 @@ class StepExecutor:
                     metadata={"format": "html", **extract.get("metadata", {})},
                 )
 
-        except Exception as e:  # noqa: BLE001
+        except PLAYWRIGHT_IO_ERRORS as e:
             logger.error(f"Extraction failed ({extract_type}): {e}")
             return None
 
@@ -650,7 +651,7 @@ class StepExecutor:
         if checker:
             try:
                 return checker(ctx)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001  # boundary: user-registered precondition checker
                 logger.warning(f"Precondition '{name}' error: {e}")
                 return False
         logger.warning(f"Unknown precondition: {name}")
@@ -661,7 +662,7 @@ class StepExecutor:
         if checker:
             try:
                 return checker(ctx)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001  # boundary: user-registered postcondition checker
                 logger.warning(f"Postcondition '{name}' error: {e}")
                 return False
         logger.warning(f"Unknown postcondition: {name}")
@@ -676,7 +677,7 @@ class StepExecutor:
             if last.count() > 0:
                 text = last.first.inner_text(timeout=2000)
                 return len(text.strip()) > 10
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             logger.debug("Ignored error: %r", _exc)
         return True  # If no response container found, don't block
 
@@ -687,7 +688,7 @@ class StepExecutor:
         try:
             modals = ctx.page.locator("[role='dialog'], .modal, .overlay")
             return modals.count() == 0
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return True
 
     @staticmethod
@@ -696,7 +697,7 @@ class StepExecutor:
             return False
         try:
             return ctx.page.locator(".toast, .notification, [role='alert']").count() > 0
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return False
 
     @staticmethod
@@ -705,7 +706,7 @@ class StepExecutor:
             return True
         try:
             return ctx.page.locator(".error-banner, .error-message, [role='alert'][class*='error']").count() == 0
-        except Exception:  # noqa: BLE001
+        except DOM_PROBE_ERRORS:
             return True
 
     # ── Helpers ────────────────────────────────────────────────────────
@@ -714,7 +715,7 @@ class StepExecutor:
         if ctx.store and ctx.job_id:
             try:
                 ctx.store.checkpoint(ctx.job_id, step_id, state, data or {})
-            except Exception as e:  # noqa: BLE001
+            except SQLITE_ERRORS as e:
                 logger.debug(f"Checkpoint write failed: {e}")
 
     def _emit(self, ctx: ExecutionContext, event_type: str, step_id: str, payload: dict) -> None:
@@ -728,5 +729,5 @@ class StepExecutor:
                     payload=payload,
                 )
                 ctx.store.emit_event(event)
-            except Exception as e:  # noqa: BLE001
+            except SQLITE_ERRORS as e:
                 logger.debug(f"Event emit failed: {e}")

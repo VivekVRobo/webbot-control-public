@@ -17,6 +17,7 @@ from playwright.sync_api import BrowserContext, Page, sync_playwright
 
 from core.auth.profile_lock import ProfileLock
 from core.auth.session_vault import vault
+from core.errors import PLAYWRIGHT_ERRORS, PLAYWRIGHT_IO_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 from core.stealth.injector import StealthInjector
 
 log = logging.getLogger("core.browser")
@@ -155,7 +156,7 @@ def launch_native_login(
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     proc.kill()
-        except Exception as _exc:  # noqa: BLE001
+        except (OSError, subprocess.SubprocessError) as _exc:
             log.debug("Ignored error: %r", _exc)
 
     print("═" * 70)
@@ -281,7 +282,7 @@ class UniversalBrowser:
         self._is_cdp = False
         try:
             self.page.bring_to_front()
-        except Exception as _exc:  # noqa: BLE001
+        except PLAYWRIGHT_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
 
         log.info(
@@ -299,7 +300,7 @@ class UniversalBrowser:
             try:
                 self.browser = self.playwright.chromium.connect_over_cdp(cdp_url)
                 break
-            except Exception as exc:  # noqa: BLE001
+            except PLAYWRIGHT_IO_ERRORS as exc:
                 last_err = exc
                 time.sleep(1)
         else:
@@ -311,7 +312,7 @@ class UniversalBrowser:
         self._is_cdp = True
         try:
             self.page.bring_to_front()
-        except Exception as _exc:  # noqa: BLE001
+        except PLAYWRIGHT_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         log.info("BROWSER_ATTACHED_CDP app=%s port=%s", self.app_id, port)
         return self.page
@@ -323,7 +324,7 @@ class UniversalBrowser:
         try:
             if self.context:
                 new_page = self.context.new_page()
-        except Exception as exc:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as exc:
             log.warning("RESTART_PAGE_NEW_PAGE_FAILED error=%r", exc)
             new_page = None
 
@@ -335,14 +336,14 @@ class UniversalBrowser:
             try:
                 if not old_page.is_closed():
                     old_page.close()
-            except Exception as _exc:  # noqa: BLE001
+            except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
 
         self.page = new_page
         self.page.set_default_timeout(35000)
         try:
             self.page.bring_to_front()
-        except Exception as _exc:  # noqa: BLE001
+        except PLAYWRIGHT_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         return self.page
 
@@ -353,7 +354,7 @@ class UniversalBrowser:
         try:
             if self.context:
                 self.context.close()
-        except Exception as _exc:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         return self.start()
 
@@ -368,7 +369,7 @@ class UniversalBrowser:
         """Returns True if the current page and context are responsive and alive."""
         try:
             return bool(self.page and not self.page.is_closed())
-        except Exception:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS:
             return False
 
     def close(self) -> None:
@@ -377,7 +378,7 @@ class UniversalBrowser:
             try:
                 if self.page and not self.page.is_closed():
                     self.page.close()
-            except Exception as _exc:  # noqa: BLE001
+            except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
                 log.debug("Ignored error: %r", _exc)
             finally:
                 self.page = None
@@ -389,7 +390,7 @@ class UniversalBrowser:
         try:
             if self.context:
                 self.context.close()
-        except Exception as _exc:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         self.context = None
         self.page = None

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_IO_ERRORS
 from core.security.redactor import redact_text
 
 log = logging.getLogger("core.policy.challenge_detector")
@@ -212,7 +213,7 @@ def capture_handoff_evidence(
             else:
                 ss_path.write_bytes(raw_ss)
                 detection.screenshot_path = str(ss_path)
-        except Exception as exc:  # noqa: BLE001
+        except PLAYWRIGHT_IO_ERRORS as exc:
             log.debug("HANDOFF_SS_FAILED error=%r", exc)
 
         diag = {
@@ -227,7 +228,7 @@ def capture_handoff_evidence(
         (bundle / "diagnostics.json").write_text(json.dumps(diag, indent=2), encoding="utf-8")
         detection.failure_app_id = safe_app
         detection.failure_stamp = stamp
-    except Exception as exc:  # noqa: BLE001
+    except OSError as exc:
         log.debug("HANDOFF_EVIDENCE_FAILED error=%r", exc)
     return detection
 
@@ -241,12 +242,12 @@ def detect_page_challenge(page: Any, *, capture_evidence: bool = False, app_id: 
         title = ""
         try:
             title = str(page.title() or "")
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         frame_urls: list[str] = []
         try:
             frame_urls = [str(getattr(f, "url", "") or "") for f in getattr(page, "frames", [])]
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         text = ""
         has_pw = False
@@ -257,14 +258,14 @@ def detect_page_challenge(page: Any, *, capture_evidence: bool = False, app_id: 
             })""")
             text = str(info.get("text", ""))
             has_pw = bool(info.get("hasPw", False))
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         det = detect_text_challenge(url=url, title=title, text=text, frame_urls=frame_urls, has_password_input=has_pw)
         if det.detected and capture_evidence:
             inferred_app = app_id or urlparse(url).netloc.replace(".", "_") or "web"
             capture_handoff_evidence(page, inferred_app, det)
         return det
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # boundary: fail-open on unknown page-like mock/proxy objects
         return ChallengeDetection(detected=False)
 
 
@@ -277,7 +278,7 @@ async def detect_async_page_challenge(page: Any) -> ChallengeDetection:
         title = ""
         try:
             title = str(await page.title() or "")
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         frame_urls = [str(getattr(f, "url", "") or "") for f in getattr(page, "frames", [])]
         text = ""
@@ -289,8 +290,8 @@ async def detect_async_page_challenge(page: Any) -> ChallengeDetection:
             })""")
             text = str(info.get("text", ""))
             has_pw = bool(info.get("hasPw", False))
-        except Exception as _exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as _exc:
             log.debug("Ignored error: %r", _exc)
         return detect_text_challenge(url=url, title=title, text=text, frame_urls=frame_urls, has_password_input=has_pw)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # boundary: fail-open on unknown page-like mock/proxy objects
         return ChallengeDetection(detected=False)

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from core.browser import UniversalBrowser
+from core.errors import PLAYWRIGHT_LIFECYCLE_IO_ERRORS
 
 log = logging.getLogger("core.runtime.worker_pool")
 
@@ -42,7 +43,7 @@ class BrowserWorkerPool:
                 if browser is not None:
                     try:
                         browser.close()
-                    except Exception as _exc:  # noqa: BLE001
+                    except PLAYWRIGHT_LIFECYCLE_IO_ERRORS as _exc:
                         log.debug("Ignored error: %r", _exc)
                 browser = UniversalBrowser(
                     app_id=app_id,
@@ -72,7 +73,7 @@ class BrowserWorkerPool:
             for k, browser in list(self._pool.items()):
                 try:
                     browser.close()
-                except Exception as _exc:  # noqa: BLE001
+                except PLAYWRIGHT_LIFECYCLE_IO_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
                 log.info("WORKER_POOL_CLOSED key=%s", k)
             self._pool.clear()

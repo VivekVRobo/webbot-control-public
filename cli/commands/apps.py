@@ -132,7 +132,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                             }
                         finally:
                             cg_store.close()
-                except Exception as cg_err:  # noqa: BLE001
+                except (sqlite3.Error, OSError, RuntimeError) as cg_err:
                     report["chatgpt_reconcile_error"] = str(cg_err)
             con = sqlite3.connect(f"file:{cg_db}?mode=ro", uri=True)
             try:
@@ -173,7 +173,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                 elif health.details.get("is_login_page") or not health.authenticated:
                     extra = " [Not Logged In]"
             print(f"  {status_icon} {a['app_name']:<18} Authenticated: {health.authenticated!s:<5} (URL: {health.active_url}){extra}")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001  # boundary: isolate single broken adapter during fleet health check
             print(f"  ❌ {a['app_name']:<18} Error: {exc}")
         finally:
             bot.close()
@@ -384,7 +384,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 pass
         try:
             bot.close()
-        except Exception as _exc:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001  # boundary: best-effort adapter teardown on exit
             log.debug("Ignored error: %r", _exc)
 
 
