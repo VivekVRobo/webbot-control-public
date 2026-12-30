@@ -8,7 +8,6 @@ Executes customized, app-tailored, domain-specific extreme tasks across all 131 
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from apps.registry import registry
 from tests.bespoke_tasks_catalog import get_bespoke_task
@@ -19,13 +18,12 @@ ALL_APPS = registry.list_apps()
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    """Provides a fresh headless Chromium page reused across all test suites."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    """Provides a fresh isolated headless Chromium page reused across this module."""
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 @pytest.mark.parametrize("app_meta", ALL_APPS, ids=[a["app_id"] for a in ALL_APPS])

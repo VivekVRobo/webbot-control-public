@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.autonomous.actor import AutonomousActor
 from core.autonomous.planner import AutonomousPlanner
@@ -23,13 +22,10 @@ from core.policy.safety_gate import SafetyGate
 
 
 @pytest.fixture(scope="module")
-def browser_context():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(accept_downloads=True)
-        yield ctx
-        ctx.close()
-        browser.close()
+def browser_context(shared_browser):
+    ctx = shared_browser.new_context(accept_downloads=True)
+    yield ctx
+    ctx.close()
 
 
 def test_extract_table_links_and_scroll(browser_context, tmp_path: Path):

@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from playwright.sync_api import sync_playwright
 
 from core.autonomous.resolver import GroundingResult, HierarchicalResolver
 from core.durability.autonomous_remediator import AutonomousRemediator
@@ -79,7 +78,7 @@ def test_policy_runtime_hierarchy_clamping_and_kill_switch(tmp_path: Path, monke
         ts.close()
 
 
-def test_resolver_actually_honors_policy_resolution_order():
+def test_resolver_actually_honors_policy_resolution_order(fresh_page):
     class _StubProvider:
         def __init__(self):
             self.called = False
@@ -88,20 +87,14 @@ def test_resolver_actually_honors_policy_resolution_order():
             self.called = True
             return GroundingResult(selector="#alt", action="click", confidence=0.9, reason="visual")
 
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        pg = b.new_page()
-        pg.set_content('<button id="main">Close</button><button id="alt">Alt</button>')
-        try:
-            prov_dom = _StubProvider()
-            r_dom = HierarchicalResolver.resolve(pg, "click Close", provider=prov_dom, policy=clamp_policy({"resolution_order": "dom_first"}))
-            assert r_dom is not None and r_dom.resolution_tier == "tier1_aria" and prov_dom.called is False
+    fresh_page.set_content('<button id="main">Close</button><button id="alt">Alt</button>')
+    prov_dom = _StubProvider()
+    r_dom = HierarchicalResolver.resolve(fresh_page, "click Close", provider=prov_dom, policy=clamp_policy({"resolution_order": "dom_first"}))
+    assert r_dom is not None and r_dom.resolution_tier == "tier1_aria" and prov_dom.called is False
 
-            prov_vis = _StubProvider()
-            r_vis = HierarchicalResolver.resolve(pg, "click Close", provider=prov_vis, policy=clamp_policy({"resolution_order": "visual_som_first"}))
-            assert r_vis is not None and r_vis.resolution_tier == "tier4_grounding" and prov_vis.called is True
-        finally:
-            b.close()
+    prov_vis = _StubProvider()
+    r_vis = HierarchicalResolver.resolve(fresh_page, "click Close", provider=prov_vis, policy=clamp_policy({"resolution_order": "visual_som_first"}))
+    assert r_vis is not None and r_vis.resolution_tier == "tier4_grounding" and prov_vis.called is True
 
 
 def test_hierarchical_bandit_cold_start_and_shields(tmp_path: Path):
@@ -255,21 +248,15 @@ def test_triage_and_worktree_sandbox_red_before_green_after_and_human_gate(tmp_p
         ts.close()
 
 
-def test_overlay_unification_never_clicks_accept_all_cookies():
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        pg = b.new_page()
-        pg.set_content(
-            '<div role="dialog" aria-modal="true"><p>Cookies</p>'
-            '<button id="acc" onclick="window.__clicked=\'accept\'">Accept All Cookies</button>'
-            '<button id="rej" onclick="window.__clicked=\'reject\';this.parentElement.remove()">Reject all</button>'
-            '</div>'
-        )
-        try:
-            AutonomousRemediator.sweep_obstacles(pg)
-            assert pg.evaluate("() => window.__clicked") == "reject"
-        finally:
-            b.close()
+def test_overlay_unification_never_clicks_accept_all_cookies(fresh_page):
+    fresh_page.set_content(
+        '<div role="dialog" aria-modal="true"><p>Cookies</p>'
+        '<button id="acc" onclick="window.__clicked=\'accept\'">Accept All Cookies</button>'
+        '<button id="rej" onclick="window.__clicked=\'reject\';this.parentElement.remove()">Reject all</button>'
+        '</div>'
+    )
+    AutonomousRemediator.sweep_obstacles(fresh_page)
+    assert fresh_page.evaluate("() => window.__clicked") == "reject"
 
 
 def test_dashboard_telegram_and_cli_v7_hooks(tmp_path: Path):

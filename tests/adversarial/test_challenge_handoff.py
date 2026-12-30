@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from playwright.sync_api import sync_playwright
 
 from core.autonomous.planner import AutonomousPlanner
 from core.engine.action_chain import ActionChain
@@ -35,36 +34,32 @@ def test_detect_text_challenge_all_classes():
     assert detect_text_challenge(url="https://en.wikipedia.org/wiki/Python", title="Python", text="Programming language").detected is False
 
 
-def test_planner_pauses_on_passkey_and_captures_masked_evidence(tmp_path: Path):
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.route(
-            "https://passkey-demo.example/",
-            lambda r: r.fulfill(
-                status=200,
-                content_type="text/html",
-                body="<h2>Sign in with a passkey</h2><p>Use Windows Hello to verify</p><input type='password' value='pw123'>",
-            ),
-        )
-        try:
-            res = AutonomousPlanner().run(page, "https://passkey-demo.example/", "click Continue")
-            assert res.success is False
-            assert res.status == "paused_passkey"
-            assert res.challenge_kind == "passkey"
-            assert "Windows Hello" in res.guidance
-            # Verify capture_handoff_evidence writes masked PNG + diagnostics JSON to tmp failed_dir
-            det = capture_handoff_evidence(page, "passkey_demo", detect_text_challenge(text="Windows Hello"), failed_dir=tmp_path)
-            assert Path(det.screenshot_path).exists()
-            diag = json.loads((Path(det.screenshot_path).parent / "diagnostics.json").read_text(encoding="utf-8"))
-            assert diag["challenge_kind"] == "passkey"
-        finally:
-            browser.close()
-            # Clean up any evidence created under real failed/ by AutonomousPlanner
-            import shutil
-            fp = Path("failed") / "passkey-demo_example"
-            if fp.exists():
-                shutil.rmtree(fp, ignore_errors=True)
+def test_planner_pauses_on_passkey_and_captures_masked_evidence(tmp_path: Path, fresh_page):
+    fresh_page.route(
+        "https://passkey-demo.example/",
+        lambda r: r.fulfill(
+            status=200,
+            content_type="text/html",
+            body="<h2>Sign in with a passkey</h2><p>Use Windows Hello to verify</p><input type='password' value='pw123'>",
+        ),
+    )
+    try:
+        res = AutonomousPlanner().run(fresh_page, "https://passkey-demo.example/", "click Continue")
+        assert res.success is False
+        assert res.status == "paused_passkey"
+        assert res.challenge_kind == "passkey"
+        assert "Windows Hello" in res.guidance
+        # Verify capture_handoff_evidence writes masked PNG + diagnostics JSON to tmp failed_dir
+        det = capture_handoff_evidence(fresh_page, "passkey_demo", detect_text_challenge(text="Windows Hello"), failed_dir=tmp_path)
+        assert Path(det.screenshot_path).exists()
+        diag = json.loads((Path(det.screenshot_path).parent / "diagnostics.json").read_text(encoding="utf-8"))
+        assert diag["challenge_kind"] == "passkey"
+    finally:
+        # Clean up any evidence created under real failed/ by AutonomousPlanner
+        import shutil
+        fp = Path("failed") / "passkey-demo_example"
+        if fp.exists():
+            shutil.rmtree(fp, ignore_errors=True)
 
 
 def test_dashboard_paused_inbox_enriches_challenge_and_telegram_supports_sendphoto(tmp_path: Path, monkeypatch):

@@ -15,7 +15,6 @@ Tests the most extreme, adversarial, and fragile web UI edge cases:
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from apps.registry import registry
 from core.base_bot import BotResult
@@ -27,13 +26,12 @@ registry.discover_all()
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    """Provides a fresh headless Chromium page reused across stress tests."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    """Provides a fresh isolated headless Chromium page reused across stress tests."""
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 def test_chaos_1_vanishing_element_race_condition(browser_page):

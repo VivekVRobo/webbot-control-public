@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.autonomous.crystallizer import WorkflowCrystallizer
 from core.autonomous.planner import AutonomousPlanner
@@ -14,12 +13,11 @@ from core.policy.safety_gate import SafetyGate
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 def test_planner_multi_step_and_crystallizer_yaml(browser_page, tmp_path: Path):

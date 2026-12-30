@@ -6,7 +6,6 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from PIL import Image
-from playwright.sync_api import sync_playwright
 
 import bot as bot_cli
 from core.auth import session_vault
@@ -80,35 +79,32 @@ def test_mission_runner_preserves_aborted_and_notifies_terminal(tmp_path: Path):
     runner.close()
 
 
-def test_completion_engine_real_download_listener():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(accept_downloads=True)
-        page = ctx.new_page()
-        page.route(
-            "https://dl-check.example/",
-            lambda r: r.fulfill(status=200, content_type="text/html", body='<a id="dl" href="/file.txt">Download</a>'),
-        )
-        page.route(
-            "https://dl-check.example/file.txt",
-            lambda r: r.fulfill(
-                status=200,
-                headers={"Content-Disposition": 'attachment; filename="file.txt"'},
-                content_type="text/plain",
-                body="hello",
-            ),
-        )
-        try:
-            page.goto("https://dl-check.example/")
-            eng = CompletionEngine(page)
-            cond = CompletionCondition(strategy="download_started")
-            assert eng._check_condition(cond) is False
-            with page.expect_download():
-                page.click("#dl")
-            assert eng._check_condition(cond) is True
-        finally:
-            ctx.close()
-            browser.close()
+def test_completion_engine_real_download_listener(shared_browser):
+    ctx = shared_browser.new_context(accept_downloads=True)
+    page = ctx.new_page()
+    page.route(
+        "https://dl-check.example/",
+        lambda r: r.fulfill(status=200, content_type="text/html", body='<a id="dl" href="/file.txt">Download</a>'),
+    )
+    page.route(
+        "https://dl-check.example/file.txt",
+        lambda r: r.fulfill(
+            status=200,
+            headers={"Content-Disposition": 'attachment; filename="file.txt"'},
+            content_type="text/plain",
+            body="hello",
+        ),
+    )
+    try:
+        page.goto("https://dl-check.example/")
+        eng = CompletionEngine(page)
+        cond = CompletionCondition(strategy="download_started")
+        assert eng._check_condition(cond) is False
+        with page.expect_download():
+            page.click("#dl")
+        assert eng._check_condition(cond) is True
+    finally:
+        ctx.close()
 
 
 def test_dashboard_optional_token_auth_and_resume_command(tmp_path: Path, monkeypatch):

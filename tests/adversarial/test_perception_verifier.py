@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.autonomous.actor import AutonomousActor
 from core.autonomous.perception import PagePerceiver
@@ -11,12 +10,11 @@ from core.locators.fingerprint import ElementFingerprint, FingerprintMatcher
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 def test_perception_handles_shadow_dom_implicit_roles_and_aria_snapshot(browser_page):

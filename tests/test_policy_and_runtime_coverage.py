@@ -207,3 +207,152 @@ def test_resilient_actor_closed_page_and_helper_guards():
     r_type = ResilientActor.type_text(_ClosedPage(), "#inp", "hi")  # type: ignore[arg-type]
     assert r_click.success is False and "closed" in r_click.error.lower()
     assert r_type.success is False and "closed" in r_type.error.lower()
+
+
+def test_resilient_actor_fallback_tiers_and_select_option(monkeypatch):
+    from core.durability.diagnostic_reasoner import DiagnosticReport, FailureReason, RemediationStrategy
+    from core.runtime import resilient_actor as ra_mod
+
+    monkeypatch.setattr(ra_mod.time, "sleep", lambda _s: None)
+
+    class _EmptyLoc:
+        @property
+        def first(self):
+            return self
+
+        def count(self):
+            return 0
+
+        def is_visible(self, timeout=0):
+            return False
+
+        def scroll_into_view_if_needed(self, timeout=0):
+            return None
+
+    class _SelectLoc:
+        def __init__(self, fail_label=False, fail_all=False):
+            self.fail_label = fail_label
+            self.fail_all = fail_all
+
+        @property
+        def first(self):
+            return self
+
+        def count(self):
+            return 1
+
+        def is_visible(self, timeout=0):
+            return True
+
+        def evaluate(self, _js):
+            return "select"
+
+        def select_option(self, label=None, value=None):
+            if self.fail_all or (self.fail_label and label is not None):
+                raise TimeoutError("option missing")
+
+        def click(self, timeout=0):
+            return None
+
+    class _Page:
+        url = "https://example.com"
+        frames: tuple = ()
+        mouse = None
+
+        def __init__(self, loc):
+            self._loc = loc
+            self.keyboard = MagicMock()
+
+        def goto(self, _url):
+            return None
+
+        def is_closed(self):
+            return False
+
+        def locator(self, _sel):
+            return self._loc
+
+    # Exhaust all 7 click & type tiers cleanly on empty page
+    monkeypatch.setattr(
+        ra_mod.DiagnosticReasoner,
+        "diagnose_action_failure",
+        lambda *_a, **_kw: DiagnosticReport(
+            reason=FailureReason.ELEMENT_NOT_FOUND,
+            recommended_remediation=RemediationStrategy.RE_QUERY_AFTER_HYDRATION,
+        ),
+    )
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "remediate", lambda *_a, **_kw: False)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "unlock_scroll", lambda *_a, **_kw: True)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "scroll_and_center", lambda *_a, **_kw: False)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "pierce_iframes", lambda *_a, **_kw: (None, None))
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "synthetic_click", lambda *_a, **_kw: False)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "synthetic_type", lambda *_a, **_kw: False)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "coordinate_click", lambda *_a, **_kw: False)
+
+    pg_empty = _Page(_EmptyLoc())
+    assert ResilientActor.click(pg_empty, "#missing").success is False  # type: ignore[arg-type]
+    assert ResilientActor.type_text(pg_empty, "#missing", "abc").success is False  # type: ignore[arg-type]
+
+    # Tier 6 & Tier 7 success paths
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "synthetic_click", lambda *_a, **_kw: True)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "synthetic_type", lambda *_a, **_kw: True)
+    assert "Tier 6" in ResilientActor.click(pg_empty, "#syn").text  # type: ignore[arg-type]
+    assert "Tier 6" in ResilientActor.type_text(pg_empty, "#syn", "hi").text  # type: ignore[arg-type]
+
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "synthetic_click", lambda *_a, **_kw: False)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "synthetic_type", lambda *_a, **_kw: False)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "coordinate_click", lambda *_a, **_kw: True)
+    assert "Tier 7" in ResilientActor.click(pg_empty, "#coord").text  # type: ignore[arg-type]
+    assert "Tier 7" in ResilientActor.type_text(pg_empty, "#coord", "hi").text  # type: ignore[arg-type]
+
+    # Tier 3 remediation shortcuts (synthetic / coordinate)
+    monkeypatch.setattr(ra_mod.AutonomousRemediator, "remediate", lambda *_a, **_kw: True)
+    monkeypatch.setattr(
+        ra_mod.DiagnosticReasoner,
+        "diagnose_action_failure",
+        lambda *_a, **_kw: DiagnosticReport(
+            reason=FailureReason.OBSCURED_BY_MODAL,
+            recommended_remediation=RemediationStrategy.SYNTHETIC_JS_DISPATCH,
+        ),
+    )
+    assert "Tier 3" in ResilientActor.click(pg_empty, "#obs").text  # type: ignore[arg-type]
+
+    # Native <select> label -> value fallback + custom option click
+    assert ResilientActor.select_option(_Page(_SelectLoc()), "#dd", "One").success is True  # type: ignore[arg-type]
+    assert ResilientActor.select_option(_Page(_SelectLoc(fail_label=True)), "#dd", "One").success is True  # type: ignore[arg-type]
+    assert ResilientActor.select_option(_Page(_SelectLoc(fail_all=True)), "#dd", "One").success is True  # type: ignore[arg-type]
+
+
+def test_challenge_detector_handles_broken_page_probes_and_capture(tmp_path):
+    from core.policy.challenge_detector import (
+        capture_handoff_evidence,
+        detect_page_challenge,
+        detect_text_challenge,
+    )
+
+    class _BlankPage:
+        url = "about:blank"
+
+    class _FailingProbePage:
+        url = "https://probe.example/login"
+        frames: tuple = ()
+
+        def title(self):
+            raise TimeoutError("title timeout")
+
+        def evaluate(self, _js):
+            raise TimeoutError("eval timeout")
+
+        def screenshot(self, full_page=False, timeout=0):
+            raise OSError("ss failed")
+
+    assert detect_page_challenge(_BlankPage()).detected is False
+    det_probe = detect_page_challenge(_FailingProbePage())
+    assert det_probe.url == "https://probe.example/login"
+
+    # Evidence capture tolerates screenshot failure and still writes diagnostics.json
+    det = detect_text_challenge(url="https://probe.example/", text="verify you are human")
+    capture_handoff_evidence(_FailingProbePage(), "probe_app", det, failed_dir=tmp_path)
+    diags = list(tmp_path.rglob("diagnostics.json"))
+    assert len(diags) == 1
+

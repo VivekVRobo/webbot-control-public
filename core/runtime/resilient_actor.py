@@ -432,11 +432,19 @@ class ResilientActor:
         if isinstance(target, Locator):
             return target
 
-        # Check self-healing engine first if key provided
-        if element_key:
+        # Plain-text labels with spaces (e.g. "Save Changes") cannot match a bare CSS tag selector;
+        # skip the failing 300ms Tier 1 CSS wait unless a learned selector is cached for element_key.
+        is_plain_label = (
+            isinstance(target, str)
+            and " " in target.strip()
+            and not any(c in target for c in "#.[>:[]=()~+*,/")
+        )
+        if element_key and (not is_plain_label or element_key in locators._selector_stats):
             loc, _ = locators.find(page, [target], timeout_ms=300, element_key=element_key)
             if loc:
                 return loc
+        if is_plain_label:
+            return None
 
         try:
             return page.locator(target).first

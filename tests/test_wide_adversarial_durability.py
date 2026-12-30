@@ -17,7 +17,6 @@ import time
 import uuid
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from apps.registry import registry
 from core.durability.autonomous_remediator import AutonomousRemediator
@@ -27,13 +26,12 @@ from core.runtime.resilient_actor import ResilientActor
 
 
 @pytest.fixture(scope="module")
-def browser_page():
-    """Provides a fresh headless Chromium page for wide testing."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        yield page
-        browser.close()
+def browser_page(shared_browser):
+    """Provides a fresh isolated headless Chromium page for wide testing."""
+    ctx = shared_browser.new_context()
+    page = ctx.new_page()
+    yield page
+    ctx.close()
 
 
 def test_sticky_header_occlusion_and_coordinate_fallback(browser_page):

@@ -1,8 +1,6 @@
 """Regression tests locking bugs uncovered by the 41-task Easy->Chaos live matrix."""
 from __future__ import annotations
 
-from playwright.sync_api import sync_playwright
-
 from core.autonomous.inspector import InteractiveElement
 from core.autonomous.matcher import IntentMatcher
 from core.autonomous.planner import AutonomousPlanner
@@ -27,7 +25,7 @@ def test_matcher_scores_select_toggle_and_searchbox_semantically():
     assert IntentMatcher.match([btn_el], "click launch rocket icon") is None
 
 
-def test_extract_list_skips_pager_chrome_and_extracts_card_grids():
+def test_extract_list_skips_pager_chrome_and_extracts_card_grids(fresh_page):
     html = """
     <html><body>
       <div class="quote"><span class="text">Quote one</span></div>
@@ -36,75 +34,51 @@ def test_extract_list_skips_pager_chrome_and_extracts_card_grids():
       <nav><ul class="pager"><li class="previous">Prev</li><li class="next">Next</li></ul></nav>
     </body></html>
     """
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        page = b.new_page()
-        page.set_content(html)
-        try:
-            ext = extract_structured(page, kind="list")
-            items = ext["items"]
-            assert len(items) == 3
-            assert all("Prev" not in x and "Next" not in x for x in items)
-            assert "Quote one" in items[0]
-        finally:
-            b.close()
+    fresh_page.set_content(html)
+    ext = extract_structured(fresh_page, kind="list")
+    items = ext["items"]
+    assert len(items) == 3
+    assert all("Prev" not in x and "Next" not in x for x in items)
+    assert "Quote one" in items[0]
 
 
-def test_popup_tab_verification_succeeds_and_switches_active_page():
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        ctx = b.new_context()
-        page = ctx.new_page()
-        ctx.route("https://popup-test.example/", lambda r: r.fulfill(
-            status=200, content_type="text/html",
-            body='<a href="https://popup-test.example/new" target="_blank">Click Here</a>',
-        ))
-        ctx.route("https://popup-test.example/new", lambda r: r.fulfill(
-            status=200, content_type="text/html",
-            body='<h1>New Window Opened</h1>',
-        ))
-        try:
-            res = AutonomousPlanner().run(page, "https://popup-test.example/", "click Click Here; then extract text")
-            assert res.success is True, res.error
-            assert res.final_url == "https://popup-test.example/new"
-            assert res.steps[0]["popup_opened"] is True
-            assert "popup_opened" in res.steps[0]["signals"]
-            assert "New Window Opened" in str(res.extracted_data)
-        finally:
-            b.close()
+def test_popup_tab_verification_succeeds_and_switches_active_page(fresh_context):
+    page = fresh_context.new_page()
+    fresh_context.route("https://popup-test.example/", lambda r: r.fulfill(
+        status=200, content_type="text/html",
+        body='<a href="https://popup-test.example/new" target="_blank">Click Here</a>',
+    ))
+    fresh_context.route("https://popup-test.example/new", lambda r: r.fulfill(
+        status=200, content_type="text/html",
+        body='<h1>New Window Opened</h1>',
+    ))
+    res = AutonomousPlanner().run(page, "https://popup-test.example/", "click Click Here; then extract text")
+    assert res.success is True, res.error
+    assert res.final_url == "https://popup-test.example/new"
+    assert res.steps[0]["popup_opened"] is True
+    assert "popup_opened" in res.steps[0]["signals"]
+    assert "New Window Opened" in str(res.extracted_data)
 
 
-def test_delayed_non_semantic_modal_close_click():
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        page = b.new_page()
-        page.route("https://modal-test.example/", lambda r: r.fulfill(
-            status=200, content_type="text/html",
-            body="""
-            <div id="modal" style="display:none"><div class="modal"><div class="modal-footer"><p id="c" onclick="document.getElementById('modal').style.display='none';document.getElementById('s').textContent='CLOSED'">Close</p></div></div></div>
-            <div id="s">OPEN</div>
-            <script>setTimeout(() => { document.getElementById('modal').style.display = 'block'; }, 550);</script>
-            """,
-        ))
-        try:
-            res = AutonomousPlanner().run(page, "https://modal-test.example/", "click Close; then extract text")
-            assert res.success is True, res.error
-            assert "CLOSED" in str(res.extracted_data)
-        finally:
-            b.close()
+def test_delayed_non_semantic_modal_close_click(fresh_page):
+    fresh_page.route("https://modal-test.example/", lambda r: r.fulfill(
+        status=200, content_type="text/html",
+        body="""
+        <div id="modal" style="display:none"><div class="modal"><div class="modal-footer"><p id="c" onclick="document.getElementById('modal').style.display='none';document.getElementById('s').textContent='CLOSED'">Close</p></div></div></div>
+        <div id="s">OPEN</div>
+        <script>setTimeout(() => { document.getElementById('modal').style.display = 'block'; }, 550);</script>
+        """,
+    ))
+    res = AutonomousPlanner().run(fresh_page, "https://modal-test.example/", "click Close; then extract text")
+    assert res.success is True, res.error
+    assert "CLOSED" in str(res.extracted_data)
 
 
-def test_select_verifier_accepts_option_label_when_value_differs():
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        page = b.new_page()
-        page.set_content('<select id="dropdown"><option value="">Pick</option><option value="1">Option 1</option><option value="2">Option 2</option></select>')
-        try:
-            res = AutonomousPlanner().run(page, "", "select Option 2 from dropdown")
-            assert res.success is True, res.error
-            assert "selected_value_persisted" in res.steps[0]["signals"]
-        finally:
-            b.close()
+def test_select_verifier_accepts_option_label_when_value_differs(fresh_page):
+    fresh_page.set_content('<select id="dropdown"><option value="">Pick</option><option value="1">Option 1</option><option value="2">Option 2</option></select>')
+    res = AutonomousPlanner().run(fresh_page, "", "select Option 2 from dropdown")
+    assert res.success is True, res.error
+    assert "selected_value_persisted" in res.steps[0]["signals"]
 
 
 def test_click_handling_popup_does_not_raise_after_click_action_done():
