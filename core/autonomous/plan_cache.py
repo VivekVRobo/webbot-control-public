@@ -169,7 +169,12 @@ class PlanCache:
 
         history: list[dict[str, Any]] = []
         extracted_data: list[dict[str, Any]] = []
+        from core.archetypes.playbooks import merge_playbooks
+        from core.archetypes.profiler import profile_page
+
         for idx, step in enumerate(workflow.steps, 1):
+            current = profile_page(page, use_cache=False)
+            ctx.metadata["confirm_mutating"] = merge_playbooks(current).confirm_mutating
             step_res = self.executor.execute(step, ctx)
             ok = step_res.state == StepState.SUCCEEDED
             entry: dict[str, Any] = {
@@ -197,18 +202,19 @@ class PlanCache:
                 return PlanRunResult(
                     success=False,
                     goal=goal,
-                    status=status,
+                    status=status, site_profile=current.to_dict(), playbooks=current.playbooks,
                     steps=history,
                     extracted_data=extracted_data,
                     final_url=page.url,
                     error=step_res.error or f"Cached step '{step.step_id}' failed",
                 )
 
+        current = profile_page(page)
         self.knowledge_store.record_plan_outcome(plan_key, success=True)
         return PlanRunResult(
             success=True,
             goal=goal,
-            status="completed",
+            status="completed", site_profile=current.to_dict(), playbooks=current.playbooks,
             steps=history,
             extracted_data=extracted_data,
             final_url=page.url,

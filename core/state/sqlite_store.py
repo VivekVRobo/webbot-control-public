@@ -8,6 +8,8 @@ import json
 import logging
 import os
 import sqlite3
+import time
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 
@@ -206,7 +208,7 @@ class SQLiteStateStore(StateStore):
         self._conn.commit()
         return job_id
 
-    def claim_job(self, worker_id: str, lease_seconds: int = 300, mission_id: str | None = None) -> Job | None:
+    def claim_job(self, worker_id: str, lease_seconds: int = 300, mission_id: str | None = None, *, exclusive: bool = False) -> Job | None:
         now = now_iso()
         lease_until = (datetime.now(UTC) + timedelta(seconds=lease_seconds)).isoformat()
 
@@ -216,10 +218,14 @@ class SQLiteStateStore(StateStore):
                        heartbeat_at = ?, attempt_count = attempt_count + 1
                    WHERE job_id = (
                        SELECT job_id FROM jobs WHERE status = 'pending' AND mission_id = ?
+                       AND (? = 0 OR NOT EXISTS (
+                           SELECT 1 FROM jobs WHERE mission_id = ? AND
+                           (status IN ('claimed', 'running') OR status LIKE 'paused%')
+                       ))
                        ORDER BY idx ASC LIMIT 1
                    )
                    RETURNING *""",
-                (worker_id, lease_until, now, mission_id),
+                (worker_id, lease_until, now, mission_id, int(exclusive), mission_id),
             )
         else:
             cursor = self._conn.execute(
@@ -266,14 +272,55 @@ class SQLiteStateStore(StateStore):
         self._conn.commit()
         return cursor.rowcount > 0
 
+    def completed_artifacts(self, mission_id: str) -> list[tuple[str, list[dict]]]:
+        rows = self._conn.execute(
+            "SELECT job_id, artifacts_json FROM jobs WHERE mission_id=? AND status='completed' ORDER BY idx",
+            (mission_id,),
+        )
+        return [(row[0], json.loads(row[1] or "[]")) for row in rows]
+
+    def resume_campaign(
+        self, mission_id: str, *, retry_failed: bool, replay_safe: Callable[[dict], bool],
+        skip_reviewed: str = "",
+    ) -> None:
+        """Reclaim only expired leases in this campaign. Uncertain writes need human review."""
+        with self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            jobs = self.get_mission_jobs(mission_id)
+            if skip_reviewed:
+                reviewed = [j for j in jobs if j.status == "paused_review" and j.job_id == skip_reviewed]
+                if not reviewed:
+                    raise ValueError("Expected the job ID of a paused_review item")
+                self._conn.execute(
+                    "UPDATE jobs SET status='failed', error='Skipped after review' WHERE job_id=?",
+                    (skip_reviewed,),
+                )
+            for job in jobs:
+                expired = job.status in ("claimed", "running") and (job.lease_until or "") < now_iso()
+                retry = (retry_failed and job.status == "failed"
+                         and job.error != "Skipped after review" and replay_safe(job.input_data))
+                paused = job.status.startswith("paused") and job.status != "paused_review"
+                if not (expired or paused or retry):
+                    continue
+                if job.status == "paused_rate_limit":
+                    checkpoint = self.get_checkpoint(job.job_id) or {}
+                    if checkpoint.get("data", {}).get("resume_at", 0) > time.time():
+                        continue
+                status = "paused_review" if expired and not replay_safe(job.input_data) else "pending"
+                self._conn.execute(
+                    """UPDATE jobs SET status=?, claimed_by=NULL, lease_until=NULL, error='',
+                           attempt_count=CASE WHEN ? THEN 0 ELSE attempt_count END WHERE job_id=?""",
+                    (status, retry, job.job_id),
+                )
+
     def complete_job(self, job_id: str, artifacts: list[Artifact]) -> None:
         now = now_iso()
         arts_json = json.dumps([{
             "artifact_id": a.artifact_id, "type": a.type,
-            "path": a.path, "content": a.content[:500] if a.content else "",
+            "path": a.path, "sha256": a.sha256, "content": a.content[:500] if a.content else "",
         } for a in artifacts])
         self._conn.execute(
-            """UPDATE jobs SET status = 'completed', completed_at = ?, artifacts_json = ?
+            """UPDATE jobs SET status = 'completed', completed_at = ?, artifacts_json = ?, error = '', claimed_by = NULL, lease_until = NULL
                WHERE job_id = ?""",
             (now, arts_json, job_id),
         )

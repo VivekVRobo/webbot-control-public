@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import threading
-import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -17,7 +17,9 @@ from core.state.sqlite_store import SQLiteStateStore
 
 class _DelayedHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        time.sleep(0.45)
+        # All three requests must arrive before any response can be served.
+        if self.path in {"/one", "/two", "/three"}:
+            self.server.arrivals.wait(timeout=10)
         body = f"<html><body><h1>Page {self.path}</h1></body></html>".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
@@ -33,6 +35,7 @@ def test_async_batch_executor_overlaps_io_across_tabs(tmp_path: Path):
     from http.server import ThreadingHTTPServer
 
     srv = ThreadingHTTPServer(("127.0.0.1", 0), _DelayedHandler)
+    srv.arrivals = threading.Barrier(3)
     port = srv.server_address[1]
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
@@ -65,24 +68,23 @@ def test_async_batch_executor_overlaps_io_across_tabs(tmp_path: Path):
             store.create_job(m.mission_id, inp, i)
         store.close()
 
-        res = AsyncBatchExecutor.run(
-            m,
-            db_path=str(db),
-            concurrency=3,
-            headless=True,
-            notifier=CompositeNotifier([_Cap()]),
-        )
+        # Isolate asyncio.run from any session-scoped sync Playwright loop.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            res = pool.submit(
+                AsyncBatchExecutor.run, m, db_path=str(db), concurrency=3,
+                headless=True, notifier=CompositeNotifier([_Cap()]),
+            ).result()
         assert res["mode"] == "async_multi_tab"
         assert res["status"] == "completed"
         assert res["completed"] == 3 and res["failed"] == 0
         texts = sorted(r["extracted"]["extract_h1"] for r in res["results"])
         assert texts == ["Page /one", "Page /three", "Page /two"]
         assert len(events) == 1 and events[0].level == "info"
-        # Prove genuine concurrency: 3 x 450ms pages should finish faster than 3*450=1350ms sequential navigation
-        # (Allow generous margin for Chromium tab creation overhead)
-        assert res["elapsed_ms"] < 4000
+        assert not srv.arrivals.broken
     finally:
         srv.shutdown()
+        srv.server_close()
+        t.join(timeout=5)
 
 
 def test_telegram_relay_auth_and_commands(tmp_path: Path):

@@ -66,6 +66,7 @@ class StepExecutor:
                 step.action.type,
                 f"{step.action.type} {step.action.target}",
                 operator_approved=bool(ctx.metadata.get("operator_approved", False)),
+                confirm_mutating=bool(ctx.metadata.get("confirm_mutating", False)),
             )
             if not dec.allowed:
                 self._emit(ctx, EventTypes.STEP_FAILED, step.step_id, {"reason": dec.reason, "risk": dec.risk.value})

@@ -149,6 +149,31 @@ pip install -e ".[dev]"      # pytest, pytest-asyncio, ruff, httpx2
 
 ---
 
+## Resumable campaigns
+
+Use a JSON array, JSONL file or CSV with a goal and URL per row. Pass `--url` or a registered `--app` to supply a default URL. The planner executes the goal on the target page. Naming an app selects its browser profile and rate policy. A prompt alone does not guarantee an app-specific generation workflow.
+
+```json
+[
+  {"id": "table", "url": "https://example.org/reports", "goal": "extract table"},
+  {"id": "plot", "url": "https://example.org/plots", "goal": "extract text", "image_selector": "img#chart", "expected_ratio": "16:9", "min_bytes": 1024}
+]
+```
+
+Replace the example URLs and selector with a permitted page. Start with a dry run to check the manifest and policy locally. This step does not test the website.
+
+```bash
+python bot.py campaign --manifest jobs.json --dedup --dry-run
+python bot.py campaign --manifest jobs.json --dedup --max-per-session 15
+python bot.py campaign --manifest jobs.json --dedup --resume --mission-id MISSION_ID
+```
+
+- `--count` limits input rows. `--max-per-session` rotates tabs within the same browser context. A new tab can still restore the previous conversation.
+- `image_selector` requires one image and enables validated capture. Use `require_artifact: true` in JSON to require a file from a download or supported media surface. Text-only jobs can finish without files.
+- `--dedup` compares outputs against this campaign's committed artifacts using SHA-256 and image similarity. Near matches may need human review. Missing, invalid and duplicate outputs count as failures. Inspect `items` for this invocation and the totals for the whole campaign.
+- Resume with the original rows, app and dedup setting. A live lease keeps the campaign running. After lease expiry, only read-only extraction jobs can automatically repeat. `--max-retries` defaults to two additional attempts. Use `--retry-failed` with resume to retry failed extractions.
+- A challenge requires human intervention. A navigation returning HTTP 429 pauses the job until its cooldown expires and you resume. If a write might already have happened, inspect the remote state. Use `--skip-reviewed JOB_ID` on resume to record that uncertain job as failed and continue without repeating the action.
+
 ## Running Tests
 
 ```bash

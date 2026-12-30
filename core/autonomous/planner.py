@@ -52,6 +52,7 @@ class PlanRunResult:
     screenshot_path: str = ""
     failure_app_id: str = ""
     failure_stamp: str = ""
+    retry_after_seconds: float | None = None
     site_profile: dict[str, Any] | None = None
     playbooks: list[str] = field(default_factory=list)
 
@@ -60,6 +61,37 @@ def split_goal_steps(goal: str) -> list[str]:
     """Splits simple multi-clause deterministic goals like 'search X; then click Y' into ordered steps."""
     parts = re.split(r"\s*(?:;\s*|\bthen\b|\band\s+then\b)\s*", goal.strip(), flags=re.IGNORECASE)
     return [p.strip() for p in parts if p.strip()]
+
+
+def _rate_pause(response: Any, goal: str, url: str, history: list[dict[str, Any]]) -> PlanRunResult:
+    import time
+    from email.utils import parsedate_to_datetime
+
+    value = response.headers.get("retry-after", "")
+    seconds = None
+    if value:
+        try:
+            seconds = float(int(value)) if value.isdigit() else parsedate_to_datetime(value).timestamp() - time.time()
+        except (ValueError, TypeError, OverflowError):
+            log.debug("Unparseable Retry-After header")
+    return PlanRunResult(False, goal, "paused_rate_limit", steps=history, final_url=url,
+                         error="HTTP 429", retry_after_seconds=seconds)
+
+
+def _await_stream_if_active(page: Page) -> bool:
+    """Wait on an observed stream only. A quiet page alone cannot prove a response started."""
+    from core.engine.completion import CompletionEngine
+    from core.runtime.contracts import CompletionCondition, CompletionPolicy
+
+    stop = 'button[data-testid*="stop" i]:visible, button[aria-label*="stop" i]:visible'
+    if not isinstance(page, Page) or not page.locator(stop).count():
+        return True
+    return CompletionEngine(page, observe_downloads=False).await_completion(CompletionPolicy(
+        conditions=[CompletionCondition("streaming_idle", {
+            "stop_selector": stop, "content_selector": "body", "stable_seconds": 1.5,
+        })],
+        timeout_seconds=60,
+    ))
 
 
 class AutonomousPlanner:
@@ -79,7 +111,9 @@ class AutonomousPlanner:
         trajectory_store: Any | None = None,
         bandit: Any | None = None,
         policy_runtime: Any | None = None,
+        app_id: str = "",
     ):
+        self.app_id = app_id
         self.safety_gate = safety_gate or SafetyGate()
         self.planner_provider = planner_provider
         self.grounding_provider = grounding_provider
@@ -116,7 +150,9 @@ class AutonomousPlanner:
             last_nav_err: Exception | None = None
             for attempt in range(2):
                 try:
-                    active_page.goto(url, wait_until="domcontentloaded")
+                    response = active_page.goto(url, wait_until="domcontentloaded")
+                    if response is not None and getattr(response, "status", 0) == 429:
+                        return _rate_pause(response, goal, active_page.url, history)
                     last_nav_err = None
                     break
                 except Exception as exc:
@@ -143,7 +179,7 @@ class AutonomousPlanner:
         from core.locators.knowledge_store import normalize_route
         from core.policy.challenge_detector import detect_page_challenge
 
-        site_prof = profile_page(active_page)
+        site_prof = profile_page(active_page, app_id=self.app_id, use_cache=False)
         directives = merge_playbooks(site_prof)
         site_prof_dict = site_prof.to_dict()
         site_prof_dict["directives"] = directives.to_dict()
@@ -171,6 +207,11 @@ class AutonomousPlanner:
         consecutive_failures = 0
 
         for step_idx in range(1, self.max_steps + 1):
+            if step_idx > 1:
+                site_prof = profile_page(active_page, app_id=self.app_id)
+                directives = merge_playbooks(site_prof)
+                site_prof_dict = site_prof.to_dict()
+                site_prof_dict["directives"] = directives.to_dict()
             ch = detect_page_challenge(active_page, capture_evidence=True)
             if ch.detected:
                 if self.trajectory_store is not None and reward_calc is not None and ep_id:
@@ -218,7 +259,9 @@ class AutonomousPlanner:
                             success=False, goal=goal, status="paused_policy",
                             steps=history, extracted_data=extracted_data, final_url=active_page.url, error=nav_dec.reason,
                         )
-                    active_page.goto(proposal.navigate_url, wait_until="domcontentloaded")
+                    response = active_page.goto(proposal.navigate_url, wait_until="domcontentloaded")
+                    if response is not None and getattr(response, "status", 0) == 429:
+                        return _rate_pause(response, goal, active_page.url, history)
                     try:
                         from core.autonomous.stability import wait_for_dom_stable
                         wait_for_dom_stable(active_page, timeout_ms=3000, quiet_ms=300)
@@ -264,7 +307,13 @@ class AutonomousPlanner:
                 continue
 
             # Out-of-band SafetyGate check before every action
-            gate_dec = self.safety_gate.check_action(active_page.url, "auto", instruction)
+            if not re.match(r"^(?:extract|scrape|scroll|wait)\b", instruction, re.IGNORECASE):
+                site_prof = profile_page(active_page, app_id=self.app_id, use_cache=False)
+                directives = merge_playbooks(site_prof)
+                site_prof_dict = {**site_prof.to_dict(), "directives": directives.to_dict()}
+            gate_dec = self.safety_gate.check_action(
+                active_page.url, "auto", instruction, confirm_mutating=directives.confirm_mutating,
+            )
             if not gate_dec.allowed:
                 if gate_dec.requires_confirmation and self.confirm_callback is not None:
                     approved = bool(self.confirm_callback(active_page.url, instruction))
@@ -282,6 +331,7 @@ class AutonomousPlanner:
                         return PlanRunResult(
                             success=False, goal=goal, status="paused_confirm",
                             steps=history, extracted_data=extracted_data, final_url=active_page.url, error=gate_dec.reason,
+                            site_profile=site_prof_dict, playbooks=list(directives.playbooks),
                         )
                 elif gate_dec.requires_confirmation:
                     safety_blocks += 1
@@ -289,6 +339,7 @@ class AutonomousPlanner:
                     return PlanRunResult(
                         success=False, goal=goal, status="paused_confirm",
                         steps=history, extracted_data=extracted_data, final_url=active_page.url, error=gate_dec.reason,
+                        site_profile=site_prof_dict, playbooks=list(directives.playbooks),
                     )
                 else:
                     safety_blocks += 1
@@ -304,7 +355,16 @@ class AutonomousPlanner:
                     return PlanRunResult(
                         success=False, goal=goal, status="paused_policy",
                         steps=history, extracted_data=extracted_data, final_url=active_page.url, error=gate_dec.reason,
+                        site_profile=site_prof_dict, playbooks=list(directives.playbooks),
                     )
+
+            if (directives.completion_strategy == "streaming_idle"
+                    and instruction.lower().startswith(("extract", "scrape", "download"))
+                    and not _await_stream_if_active(active_page)):
+                _finish_ep("failed")
+                return PlanRunResult(False, goal, "failed", steps=history, final_url=active_page.url,
+                                     site_profile=site_prof_dict, playbooks=list(directives.playbooks),
+                                     error="Timed out waiting for streaming response")
 
             popup_holder: dict[str, Any] = {}
             url_before = active_page.url
@@ -381,6 +441,8 @@ class AutonomousPlanner:
                     wait_for_dom_stable(active_page, timeout_ms=max(1500, settle_ms + 2000), quiet_ms=min(1000, max(200, settle_ms)))
                 except DOM_PROBE_ERRORS as _exc:
                     log.debug("Ignored error: %r", _exc)
+            if res.success and res.data.get("download"):
+                extracted_data.append(res.data["download"])
             if res.data.get("extracted"):
                 extracted_data.append(res.data["extracted"])
 

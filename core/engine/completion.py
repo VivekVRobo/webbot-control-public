@@ -23,12 +23,12 @@ class CompletionEngine:
     Supports 'any' (first match wins) and 'all' (every condition must pass) modes.
     """
 
-    def __init__(self, page: Page):
+    def __init__(self, page: Page, *, observe_downloads: bool = True):
         self.page = page
         self._dl_listener_attached = False
         self._download_triggered = False
         self._last_download: Any = None
-        if hasattr(page, "on"):
+        if observe_downloads and hasattr(page, "on"):
             try:
                 self.attach_download_listener()
             except DOM_PROBE_ERRORS as _exc:
@@ -122,7 +122,7 @@ class CompletionEngine:
             return self._check_element_disappear(params)
         elif strategy == "content_stable":
             return self._check_content_stable(params)
-        elif strategy == "streaming_done":
+        elif strategy in ("streaming_done", "streaming_idle"):
             return self._check_streaming_done(params)
         elif strategy == "network_idle":
             return self._check_network_idle(params)
@@ -216,10 +216,13 @@ class CompletionEngine:
 
         # Stop button must be gone
         try:
-            if self.page.locator(stop_selector).count() > 0 and self.page.locator(stop_selector).first.is_visible():
+            stops = self.page.locator(stop_selector)
+            if stops.count() > 0 and stops.first.is_visible():
+                self.reset()
                 return False
         except DOM_PROBE_ERRORS as _exc:
             logger.debug("Ignored error: %r", _exc)
+            return False
 
         # Content must be stable
         return self._check_content_stable({

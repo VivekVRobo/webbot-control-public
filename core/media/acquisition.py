@@ -69,7 +69,7 @@ class MediaAcquisitionManager:
         if src:
             try:
                 body = self._read_src_in_browser(page, src)
-                if body and len(body) > self.min_bytes:
+                if body and len(body) >= self.min_bytes:
                     temporary.write_bytes(body)
                     log.info("Acquired media (%d bytes) via IN_BROWSER_FETCH for %s", len(body), item_id)
                     return temporary, "DIRECT_ASSET"
@@ -79,7 +79,7 @@ class MediaAcquisitionManager:
         # Tier 2: Canvas export at natural dimensions
         try:
             body = self._read_canvas_export(img_loc)
-            if body and len(body) > self.min_bytes:
+            if body and len(body) >= self.min_bytes:
                 temporary.write_bytes(body)
                 log.info("Acquired media (%d bytes) via CANVAS_EXPORT for %s", len(body), item_id)
                 return temporary, "DIRECT_ASSET"
@@ -90,7 +90,7 @@ class MediaAcquisitionManager:
         if src and src.startswith(("http://", "https://")):
             try:
                 body = self._read_src_network(page, src)
-                if body and len(body) > self.min_bytes:
+                if body and len(body) >= self.min_bytes:
                     temporary.write_bytes(body)
                     log.info("Acquired media (%d bytes) via NETWORK_REQUEST for %s", len(body), item_id)
                     return temporary, "DIRECT_ASSET"

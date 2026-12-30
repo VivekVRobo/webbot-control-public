@@ -71,7 +71,7 @@ if hasattr(sys.stdout, "reconfigure"):
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="chatgpt_cli",
-        description="ChatGPT Full-Capability Browser Automation Engine v2.0.0",
+        description="ChatGPT Full-Capability Browser Automation Engine v2.1.0",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:

@@ -1,6 +1,7 @@
 """v5 tests: AsyncBatchExecutor primitive parity (upload, download, paginate, drag, popup) and challenge pause."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from core.engine.async_batch_executor import AsyncBatchExecutor
@@ -83,7 +84,8 @@ def test_async_batch_primitives_upload_download_paginate_drag_popup(tmp_path: Pa
                 await ctx.close()
                 await browser.close()
 
-    asyncio.run(_run())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(asyncio.run, _run()).result()
 
 
 def test_async_batch_pauses_on_challenge(tmp_path: Path):
@@ -112,4 +114,5 @@ def test_async_batch_pauses_on_challenge(tmp_path: Path):
                 await ctx.close()
                 await browser.close()
 
-    asyncio.run(_run())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(asyncio.run, _run()).result()

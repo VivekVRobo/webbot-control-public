@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import mimetypes
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +37,7 @@ def parse_ratio(value: str) -> float:
         ratio = float(width) / float(height)
     except (ValueError, ZeroDivisionError) as exc:
         raise MediaValidationError(f"Invalid aspect ratio {value!r}") from exc
-    if ratio <= 0:
+    if not math.isfinite(ratio) or ratio <= 0 or float(width) <= 0:
         raise MediaValidationError(f"Invalid aspect ratio {value!r}")
     return ratio
 
@@ -70,7 +71,7 @@ def validate_media_artifact(
         with Image.open(path) as image:
             image.load()
             width, height, fmt = image.width, image.height, image.format
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise MediaValidationError(f"Image decoder rejected artifact: {exc}") from exc
     if fmt not in FORMAT_MIME:
         guessed = mimetypes.guess_type(path.name)[0]
