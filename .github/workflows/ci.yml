@@ -84,8 +84,19 @@ jobs:
           python -m build
           python -m venv /tmp/wheel-venv
           /tmp/wheel-venv/bin/pip install dist/*.whl
+          # Avoid importing the checkout or discovering its local workflows.
+          cd "$(mktemp -d)"
           /tmp/wheel-venv/bin/webbot --help > /dev/null
           /tmp/wheel-venv/bin/python -c "import bot, cli, core; from apps.registry import registry; registry.discover_all(); assert len(registry.list_apps()) == 131"
+          /tmp/wheel-venv/bin/python - <<'PY'
+          from importlib.resources import files
+          from core.engine.workflow_compiler import WorkflowCompiler
+          assert (files("chatgpt") / "migrations" / "001_initial.sql").is_file()
+          templates = WorkflowCompiler.discover_workflows()
+          assert len(templates) == 23 and "wikipedia_search" in templates, sorted(templates)
+          for path in templates.values():
+              assert WorkflowCompiler.from_yaml(path).steps, path
+          PY
 
   dependency-audit:
     runs-on: ubuntu-latest
