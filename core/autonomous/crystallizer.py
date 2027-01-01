@@ -52,6 +52,10 @@ class WorkflowCrystallizer:
                     "params": {"kind": kind},
                     "metadata": {"intent": s.get("intent", "")},
                 })
+            elif action == "scroll_collect":
+                limit = re.search(r"(\d+)$", s.get("intent") or "")
+                yaml_steps.append({"id": step_id, "action": action, "target": "",
+                                   "params": {"max_items": int(limit.group(1)) if limit else 100}})
             elif action == "scroll":
                 parts = (s.get("intent") or "").split()
                 direction = parts[1].lower() if len(parts) >= 2 else "down"

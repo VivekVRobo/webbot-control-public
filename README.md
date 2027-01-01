@@ -174,6 +174,33 @@ python bot.py campaign --manifest jobs.json --dedup --resume --mission-id MISSIO
 - Resume with the original rows, app and dedup setting. A live lease keeps the campaign running. After lease expiry, only read-only extraction jobs can automatically repeat. `--max-retries` defaults to two additional attempts. Use `--retry-failed` with resume to retry failed extractions.
 - A challenge requires human intervention. A navigation returning HTTP 429 pauses the job until its cooldown expires and you resume. If a write might already have happened, inspect the remote state. Use `--skip-reviewed JOB_ID` on resume to record that uncertain job as failed and continue without repeating the action.
 
+## Reading dynamic pages
+
+Replace the sample URLs and endpoint with ones you have permission to read.
+
+```bash
+python bot.py do https://example.org/feed "scroll collect 30" --headless
+python bot.py do https://example.org/dashboard "extract api_json" --observe-json /api/orders --headless
+```
+
+`scroll collect N` reads up to N items (1–1,000, default 100) from overlapping
+viewports. It deduplicates recycled rows using IDs, positions, links or text.
+Rows without stable identifiers can collapse if their text matches. Check
+`item_count` and `stop_reason` in `extracted_data`. The command stops after
+40 viewports or three idle reads at the bottom, and pauses on detected
+challenges, including during saved workflow replay.
+
+JSON observation is off by default. `--observe-json` listens to existing
+main-frame fetch/XHR traffic on the original scheme, host, port and exact path.
+All query variants of that path match. It keeps up to eight successful JSON
+objects or arrays in memory and clears them on navigation and exit. Redirects,
+compressed bodies, missing lengths and bodies over 256 KiB are skipped.
+If nothing qualifies, extraction reports a failure.
+
+Observation disables workflow caching, saving and trajectory learning for that
+run. The observer omits request headers and URLs and masks common secrets.
+The printed payload can still include personal data. Review it before sharing.
+
 ## Running Tests
 
 ```bash

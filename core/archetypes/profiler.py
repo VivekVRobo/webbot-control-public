@@ -258,6 +258,10 @@ def profile_page(
     if snapshot is not None and getattr(snapshot, "password_boxes", None):
         signals["hasPasswordInput"] = True
 
+    from core.autonomous.network_sniffer import NetworkSniffer
+    observer = NetworkSniffer.current(page)
+    if observer and observer.records():
+        has_json_api_traffic = True
     return profile_page_from_signals(
         url,
         signals,

@@ -106,6 +106,12 @@ class StepExecutor:
         ctx.snapshot_url()
         action_result = self._run_action(step.action, ctx)
 
+        if action_result.get("pause_state"):
+            state = StepState(action_result["pause_state"])
+            self._checkpoint(ctx, step.step_id, state)
+            self._emit(ctx, EventTypes.STEP_FAILED, step.step_id, {"reason": state.value})
+            return StepResult(state=state, error=state.value, duration_seconds=time.monotonic() - start_time)
+
         if not action_result["success"]:
             state = (StepState.FAILED_RETRYABLE
                      if step.on_failure == "retry"
@@ -323,6 +329,14 @@ class StepExecutor:
                     out_path = os.path.join(ctx.output_dir, f"extract_{uuid.uuid4().hex[:8]}.json")
                 data = extract_structured(page, kind=kind, output_path=out_path)
                 return {"success": True, "result": data, "path": data.get("saved_to")}
+
+            elif action_type == "scroll_collect":
+                from core.autonomous.primitives import scroll_collect
+                data = scroll_collect(page, max_items=int(params.get("max_items", 100)))
+                if data["stop_reason"].startswith("paused"):
+                    return {"success": False, "pause_state": data["stop_reason"]}
+                return {"success": data["item_count"] > 0,
+                        "result": data, "error": data["stop_reason"] if not data["item_count"] else ""}
 
             elif action_type == "scroll":
                 from core.autonomous.primitives import scroll_page

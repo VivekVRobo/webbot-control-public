@@ -124,6 +124,14 @@ class CompletionEngine:
             return self._check_content_stable(params)
         elif strategy in ("streaming_done", "streaming_idle"):
             return self._check_streaming_done(params)
+        elif strategy == "api_json_received":
+            from core.autonomous.network_sniffer import NetworkSniffer
+            observer = NetworkSniffer.current(self.page)
+            if observer is None or params.get("path", observer.path) != observer.path:
+                return False
+            # Pump the sync Playwright event loop while the response is in flight.
+            self.page.wait_for_timeout(10)
+            return bool(observer.records(after=int(params.get("after", 0))))
         elif strategy == "network_idle":
             return self._check_network_idle(params)
         elif strategy == "url_contains":
