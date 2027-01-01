@@ -199,4 +199,4 @@ pytest -m live_public -v
 | `python: command not found` on macOS/Linux | Use `python3` when creating the venv; inside the activated venv `python` works. |
 | `Native desktop backend ... is not available` | `core/desktop/` requires Windows + `pip install -e ".[desktop]"`. Browser automation works on all OSes. |
 | PowerShell `ParserError` pasting multi-line `pytest` | Use the single-line `pytest` command above (bash `\` continuations do not work in PowerShell). |
-| Selector broken on one of the ~103 mock-tested apps | Run `python scripts/canary_batch_audit.py --apps <app_id> --headless` to confirm drift and see [CONTRIBUTING.md](../CONTRIBUTING.md). |
+| Selector no longer matches a page | Run `python scripts/canary_batch_audit.py --apps <app_id> --headless` to confirm drift and see [CONTRIBUTING.md](../CONTRIBUTING.md). |

@@ -5,7 +5,7 @@ Compiles YAML/dict definitions into executable step graphs and runs them.
 from __future__ import annotations
 
 import logging
-import os
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -133,17 +133,19 @@ class WorkflowCompiler:
         )
 
     @staticmethod
-    def discover_workflows(base_dir: str = "workflows") -> dict[str, str]:
-        """Discover all YAML workflow files in the workflows directory."""
+    def discover_workflows(base_dir: str | None = None) -> dict[str, str]:
+        """Discover bundled examples, then local overrides. Explicit roots stay isolated."""
+        if base_dir is None:
+            roots = [Path(__file__).resolve().parents[2] / "workflows", Path.cwd() / "workflows"]
+        else:
+            roots = [Path(base_dir)]
+
         found: dict[str, str] = {}
-        if not os.path.isdir(base_dir):
-            return found
+        for root in dict.fromkeys(roots):
+            if root.is_dir():
+                for path in sorted(root.rglob("*")):
+                    if path.suffix in {".yaml", ".yml"} and path.is_file():
+                        found[path.stem] = str(path)
 
-        for root, _, files in os.walk(base_dir):
-            for f in files:
-                if f.endswith((".yaml", ".yml")):
-                    name = os.path.splitext(f)[0]
-                    found[name] = os.path.join(root, f)
-
-        logger.info(f"Discovered {len(found)} workflow templates in {base_dir}/")
+        logger.info("Discovered %d workflow templates", len(found))
         return found

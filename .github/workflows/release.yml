@@ -16,6 +16,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Match the release tag to package metadata
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          if os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit(f"Release tag must match the package version v{version}")
+          PY
       - name: Build sdist and wheel
         run: |
           python -m pip install --upgrade pip build
@@ -37,4 +46,9 @@ jobs:
           name: dist
           path: dist/
       - name: Publish via PyPI Trusted Publishing (OIDC)
+        id: upload
         uses: pypa/gh-action-pypi-publish@v1.14.3
+      - name: Explain how to check the PyPI publisher
+        if: failure() && steps.upload.outcome == 'failure'
+        run: |
+          echo 'If the error was invalid-publisher, compare the PyPI publisher with the repository, release.yml and pypi environment in CONTRIBUTING.md before retrying.' >> "$GITHUB_STEP_SUMMARY"

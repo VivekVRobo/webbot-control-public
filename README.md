@@ -6,7 +6,7 @@
 
 Local-first, self-healing web application automation runtime powered by Playwright, plus a 131-app adapter catalog, zero-adapter autonomous planner, workflow engine, MCP server, and opt-in Windows desktop UI Automation support.
 
-> **Honest Coverage Status:** Core engine + 5 live signed-in + 23 live public adapters verified; remaining ~103 mock-tested, PRs welcome!
+> **Adapter coverage** · 131 registered adapters. The public check covers 23 sites. The other 108 require sign-in and are outside that run.
 
 ---
 
@@ -62,13 +62,14 @@ All 131 registered adapters under `apps/` implement the shared `BaseWebAppBot` c
 | Tier | Scope | Verification Method |
 | :--- | :--- | :--- |
 | **Core Engine** | Runtime, state store, planner, verifier, safety gate, challenge detector, MCP server | Deterministic pytest suite (CI Tier A) |
-| **Live Signed-In (5)** | Opt-in authenticated canary adapters | Manual local runs via `config/canaries.yaml` (`pytest -m live_canary`) |
+| **Signed-in (108)** | Local opt-in checks only | Five were previously reported as tested locally. The public report cannot establish their current status. Use `pytest -m live_canary` with `config/canaries.yaml`. |
 | **Live Public (23)** | Public unauthenticated sites (`auth_req=False`) | Weekly canary (`scripts/canary_batch_audit.py --public-only --limit 0`); **2026-12-29 CI `ubuntu-latest`:** `17 ok`, `5 cloudflare_blocked`, `1 error` (`behance` HTTP failure) — `0` selector drift |
-| **Remaining (~103)** | Rest of the 131-app catalog in `apps/` | Mock/contract-tested only — selectors may drift; verification PRs welcome |
 
-See [docs/ADAPTER_STATUS.md](docs/ADAPTER_STATUS.md) for the live auto-generated 131-app table and [CONTRIBUTING.md](CONTRIBUTING.md) for how to mark or refresh an adapter against a live site.
+See [docs/ADAPTER_STATUS.md](docs/ADAPTER_STATUS.md) for the dated snapshot and [CONTRIBUTING.md](CONTRIBUTING.md) for how to mark or refresh an adapter against a live site.
 
 ---
+
+The weekly check saves the report even when a site fails. Errors, unexpected logins, selector drift or zero successful checks fail the run. A challenge is reported separately. A repeated selector failure with the same affected apps does not generate another issue comment.
 
 ## Ethical Use & No-Bypass Stance
 
@@ -149,6 +150,8 @@ pip install -e ".[dev]"      # pytest, pytest-asyncio, ruff, httpx2
 
 ---
 
+The installed package includes 23 example workflows. Commands look for local `workflows/` files first when names overlap. New local recordings are excluded from the published examples.
+
 ## Resumable campaigns
 
 Use a JSON array, JSONL file or CSV with a goal and URL per row. Pass `--url` or a registered `--app` to supply a default URL. The planner executes the goal on the target page. Naming an app selects its browser profile and rate policy. A prompt alone does not guarantee an app-specific generation workflow.
@@ -222,7 +225,7 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting and security boundari
 
 ## Contributing
 
-Contributions — especially live selector verification and fixes for the ~103 mock-tested adapters — are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Live selector checks and fixes are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 

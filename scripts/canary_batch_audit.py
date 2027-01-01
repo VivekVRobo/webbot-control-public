@@ -58,8 +58,8 @@ def select_apps(*, apps: str = "", category: str = "", public_only: bool = False
         if category:
             meta_list = [m for m in meta_list if m.get("category") == category]
         chosen = sorted(m["app_id"] for m in meta_list)
-        if public_only:
-            chosen = [a for a in chosen if a in APP_CAPABILITIES and not APP_CAPABILITIES[a].authentication_required]
+    if public_only:
+        chosen = [a for a in chosen if a in APP_CAPABILITIES and not APP_CAPABILITIES[a].authentication_required]
     return chosen[:limit] if limit and limit > 0 else chosen
 
 
@@ -126,6 +126,9 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Audit summary: {counts} -> {out_path}")
+    # Keep the evidence even on failure. A challenge is inconclusive, never a pass.
+    if not counts.get("ok") or counts.keys() - {"ok", "cloudflare_blocked"}:
+        return 1
     return 0
 
 

@@ -46,10 +46,40 @@ webbot = "bot:main"
 
 [tool.setuptools]
 py-modules = ["bot"]
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["cli*", "core*", "apps*", "chatgpt*"]
+include = ["cli*", "core*", "apps*", "chatgpt*", "workflows"]
+
+[tool.setuptools.package-data]
+chatgpt = ["migrations/*.sql"]
+# Explicit examples only. Never ship other workflows learned on a local account.
+workflows = [
+    "ai/chatgpt_chat.yaml",
+    "ai/chatgpt_generate_image.yaml",
+    "communication/gmail_send.yaml",
+    "communication/slack_message.yaml",
+    "learned/arxiv_org/search_query_0_fa24b7aa.yaml",
+    "learned/books_toscrape_com/extract_links_c57ab43a.yaml",
+    "learned/developer_mozilla_org/extract_text_016c8bf9.yaml",
+    "learned/en_wikipedia_org/search_for_query_0_2325d7e4.yaml",
+    "learned/en_wiktionary_org/search_query_0_fe59c144.yaml",
+    "learned/github_com/extract_links_8180b795.yaml",
+    "learned/huggingface_co/extract_links_e854ede0.yaml",
+    "learned/news_ycombinator_com/click_newest_stories_extract_the_links_d26779fd.yaml",
+    "learned/news_ycombinator_com/extract_links_ccc49da5.yaml",
+    "learned/news_ycombinator_com/hn_new_claude.yaml",
+    "learned/news_ycombinator_com/paginate_e2a01027.yaml",
+    "learned/pypi_org/search_query_0_26ee9ae3.yaml",
+    "learned/quotes_toscrape_com/paginate_0a99e0df.yaml",
+    "learned/www_python_org/search_query_0_0c213881.yaml",
+    "project/github_create_issue.yaml",
+    "project/notion_create_page.yaml",
+    "search/amazon_product_search.yaml",
+    "search/google_search.yaml",
+    "search/wikipedia_search.yaml",
+]
 
 [tool.ruff]
 target-version = "py311"

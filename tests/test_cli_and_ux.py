@@ -228,4 +228,4 @@ def test_generate_adapter_status_contains_all_131_apps():
     )
     assert "**Total registered adapters:** 131" in md
     assert "| `wikipedia` |" in md and "`ok` (999.0 ms)" in md
-    assert "| `stripe` |" in md and "`mock-tested`" in md
+    assert "`not checked in this run`" in next(line for line in md.splitlines() if line.startswith("| `stripe` |"))

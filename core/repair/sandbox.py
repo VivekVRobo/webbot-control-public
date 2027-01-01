@@ -91,6 +91,16 @@ class WorktreeRepairSandbox:
         wt_root = Path(tempfile.mkdtemp(prefix=f"webbot_repair_{patch.patch_id}_"))
         wt_dir = wt_root / "wt"
         created_wt = False
+        verified = False
+
+        def reject_git(reason: str) -> SandboxVerifyResult:
+            failure = SandboxVerifyResult(
+                status="rejected_verification", patch_id=patch.patch_id,
+                branch_name=branch_name, guard_ok=True, reason=reason,
+            )
+            self._persist(patch, failure)
+            return failure
+
         try:
             add = _git(self.repo_root, "worktree", "add", "-b", branch_name, str(wt_dir), "HEAD")
             if add.returncode != 0:
@@ -104,6 +114,9 @@ class WorktreeRepairSandbox:
                 self._persist(patch, res)
                 return res
             created_wt = True
+            base = _git(wt_dir, "rev-parse", "--verify", "HEAD")
+            if base.returncode or not base.stdout.strip():
+                return reject_git("Cannot identify the base of the repair.")
 
             wt_env = {**os.environ, "PYTHONPATH": str(wt_dir), "PYTHONDONTWRITEBYTECODE": "1"}
 
@@ -115,14 +128,15 @@ class WorktreeRepairSandbox:
                 test_abs.parent.mkdir(parents=True, exist_ok=True)
                 test_abs.write_text(patch.test_code, encoding="utf-8")
                 pre = _pytest_in_worktree(wt_dir, (test_rel,), env=wt_env, timeout=60)
-                if pre.returncode == 0:
+                if pre.returncode != 1:  # pytest 1 means tests failed, not a collection or runner error
                     res = SandboxVerifyResult(
                         status="rejected_verification",
                         patch_id=patch.patch_id,
                         branch_name=branch_name,
                         guard_ok=True,
                         red_before_ok=False,
-                        reason="Red-before gate failed: proposed regression test already PASSED before applying fix.",
+                        reason=("Red-before gate failed: proposed regression test already PASSED before applying fix."
+                                if pre.returncode == 0 else f"Regression test could not run (pytest exit {pre.returncode})."),
                         details={"pre_stdout": pre.stdout[-300:]},
                     )
                     self._persist(patch, res)
@@ -145,7 +159,8 @@ class WorktreeRepairSandbox:
                 )
                 self._persist(patch, res)
                 return res
-            _git(wt_dir, "apply", str(diff_file))
+            if _git(wt_dir, "apply", str(diff_file)).returncode:
+                return reject_git("git apply failed after the preflight check.")
 
             # 3. AST + Ruff validation on touched files
             ast_ok = True
@@ -240,8 +255,21 @@ class WorktreeRepairSandbox:
                     return res
 
             # Commit verified patch onto the isolated branch for clean human-gated merge
-            _git(wt_dir, "add", *g.target_files, *([test_rel] if test_rel and patch.test_code.strip() else []))
-            _git(wt_dir, "commit", "-m", f"repair({patch.cluster_id}): {patch.summary[:60]}")
+            paths = g.target_files + ([test_rel] if test_rel and patch.test_code.strip() else [])
+            if _git(wt_dir, "add", "--", *paths).returncode:
+                return reject_git("git add failed for the verified files.")
+            # A new test alone must not make an empty repair appear successful.
+            if _git(wt_dir, "diff", "--cached", "--quiet", "--", *g.target_files).returncode != 1:
+                return reject_git("Cannot confirm staged changes to the repair targets.")
+            staged = _git(wt_dir, "write-tree")
+            if staged.returncode or not staged.stdout.strip():
+                return reject_git("Cannot identify the verified tree.")
+            if _git(wt_dir, "commit", "-m", f"repair({patch.cluster_id}): {patch.summary[:60]}").returncode:
+                return reject_git("git commit failed for the verified repair.")
+            head = _git(wt_dir, "rev-parse", "HEAD", "HEAD^", "HEAD^{tree}")
+            refs = head.stdout.splitlines()
+            if head.returncode or refs[1:] != [base.stdout.strip(), staged.stdout.strip()]:
+                return reject_git("Repair commit does not match the verified tree and parent.")
 
             res = SandboxVerifyResult(
                 status="awaiting_approval",
@@ -254,19 +282,17 @@ class WorktreeRepairSandbox:
                 ruff_ok=ruff_ok,
                 green_after_ok=green_ok,
                 safety_suite_ok=safety_ok,
-                reason="Passed guard, red-before, green-after, ruff, and safety suite. Awaiting human approval.",
-                details={"target_files": g.target_files, "changed_lines": g.changed_lines, "safety_stdout": safety_out},
+                reason="Repair committed after verification. Awaiting human approval.",
+                details={"target_files": g.target_files, "changed_lines": g.changed_lines,
+                         "safety_stdout": safety_out, "commit_sha": refs[0]},
             )
             self._persist(patch, res)
+            verified = True
             return res
         finally:
             if created_wt:
                 _git(self.repo_root, "worktree", "remove", "--force", str(wt_dir))
-                if self.store is not None:
-                    row = self.store.get_repair_patch(patch.patch_id)
-                    if row and row["status"] != "awaiting_approval":
-                        _git(self.repo_root, "branch", "-D", branch_name)
-                elif not keep_branch_on_pass:
+                if not verified or (self.store is None and not keep_branch_on_pass):
                     _git(self.repo_root, "branch", "-D", branch_name)
             shutil.rmtree(wt_root, ignore_errors=True)
 
@@ -280,12 +306,21 @@ class WorktreeRepairSandbox:
         if rec["status"] != "awaiting_approval":
             raise ValueError(f"Patch {patch_id} is not awaiting_approval (status={rec['status']})")
         st = _git(self.repo_root, "status", "--porcelain")
+        if st.returncode:
+            raise RuntimeError("Cannot verify working tree state.")
         if st.stdout.strip():
             raise RuntimeError("Main working tree is dirty; commit or stash changes before applying a repair patch.")
         branch = str(rec["branch_name"])
-        mg = _git(self.repo_root, "merge", "--ff-only", branch)
+        expected = rec["verification"].get("commit_sha")
+        tip = _git(self.repo_root, "rev-parse", "--verify", f"refs/heads/{branch}")
+        if not expected or tip.returncode or tip.stdout.strip() != expected:
+            raise RuntimeError("Repair branch does not match a verified commit. Re-verify before approval.")
+        mg = _git(self.repo_root, "merge", "--ff-only", expected)
         if mg.returncode != 0:
             raise RuntimeError(f"Merge failed: {mg.stderr.strip()}")
+        merged = _git(self.repo_root, "rev-parse", "--verify", "HEAD")
+        if merged.returncode or merged.stdout.strip() != expected:
+            raise RuntimeError("Merge did not land on the verified commit.")
         self.store.update_repair_patch_status(patch_id, "applied", reason=f"Merged {branch} after explicit human approval.")
         return {"patch_id": patch_id, "branch_name": branch, "status": "applied"}
 
@@ -314,6 +349,7 @@ class WorktreeRepairSandbox:
             "test_file": patch.test_file,
             "test_code": patch.test_code,
             "verification": {
+                "commit_sha": res.details.get("commit_sha"),
                 "guard_ok": res.guard_ok,
                 "red_before_ok": res.red_before_ok,
                 "patch_applied": res.patch_applied,
