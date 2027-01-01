@@ -18,6 +18,14 @@ cd webbot-control-public
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev,ui]" httpx
+python bot.py workflow wikipedia_search --preview
+```
+
+The preview works offline, even before you install Chromium. It prints a JSON outline of five steps. Look for `type_query`, `submit_search`, and the two text extractions. It leaves Wikipedia untouched and omits variable values, selectors and action targets.
+
+Finish the browser setup when you’re ready to run live tasks.
+
+```bash
 python -m playwright install chromium
 # Linux only: python -m playwright install-deps chromium
 python bot.py list

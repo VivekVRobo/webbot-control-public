@@ -121,6 +121,37 @@ def cmd_chain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _preview_workflow(path: str, variables: dict[str, str]) -> int:
+    """Show template structure without resolving an adapter or creating a mission."""
+    from yaml import YAMLError
+
+    from core.engine.workflow_compiler import WorkflowCompiler
+
+    try:
+        workflow = WorkflowCompiler.from_yaml(path)
+        # Targets, parameters and variable values can contain private inputs.
+        outline = {
+            "name": workflow.name,
+            "app": workflow.app_id,
+            "variable_names": sorted(workflow.variables.keys() | variables.keys()),
+            "steps": [
+                {
+                    "id": step.step_id,
+                    "action": step.action.type,
+                    "extract": step.extract.get("type") if step.extract else None,
+                }
+                for step in workflow.steps
+            ],
+        }
+        output = json.dumps(outline, indent=2)
+    except (OSError, YAMLError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        # YAML exceptions may include source lines. Only report the error class.
+        print(f"Cannot preview workflow ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    print(output)
+    return 0
+
+
 def cmd_workflow(args: argparse.Namespace) -> int:
     from core.browser import UniversalBrowser
     from core.engine.mission_runner import MissionRunner
@@ -143,14 +174,16 @@ def cmd_workflow(args: argparse.Namespace) -> int:
             print(f"   • {name}", file=sys.stderr)
         return 1
 
-    workflow = WorkflowCompiler.from_yaml(workflows[args.name])
-
     # Parse variables
     variables = {}
     for var_str in getattr(args, "var", []):
         if "=" in var_str:
             k, v = var_str.split("=", 1)
             variables[k.strip()] = v.strip()
+    if getattr(args, "preview", False):
+        return _preview_workflow(workflows[args.name], variables)
+
+    workflow = WorkflowCompiler.from_yaml(workflows[args.name])
     workflow.variables.update(variables)
 
     print("═" * 60)
