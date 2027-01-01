@@ -84,6 +84,7 @@ def test_cmd_workflow_prints_inline_artifact_preview(capsys, monkeypatch):
         workflow_id="wf_1",
         name="demo_wf",
         app_id="unregistered_demo_app",
+        variables={"topic": "private-default"},
         steps=[StepDefinition(step_id="s1", action=Action(type="navigate", target="https://example.com"))],
     )
     fake_mission = Mission(mission_id="m_1", name="demo_wf", workflow=fake_wf, inputs=[{}])
@@ -109,10 +110,16 @@ def test_cmd_workflow_prints_inline_artifact_preview(capsys, monkeypatch):
     monkeypatch.setattr("core.browser.UniversalBrowser", lambda **_kw: fake_browser)
     monkeypatch.setattr("core.engine.mission_runner.MissionRunner", lambda: fake_runner)
 
-    args = argparse.Namespace(name="demo_wf", var=[], browser="chrome", isolated=False, profile=None, account="default", headless=True, output="./output")
+    args = argparse.Namespace(
+        name="demo_wf", var=["query=first", "query=private=a=b", "optional="],
+        browser="chrome", isolated=False, profile=None, account="default", headless=True, output="./output",
+    )
     rc = workflows.cmd_workflow(args)
     out = capsys.readouterr().out
     assert rc == 0
+    assert fake_runner.create_mission.call_args.kwargs["inputs"] == [{"query": "private=a=b", "optional": ""}]
+    assert fake_runner.run_mission.call_args.args[1].variables["topic"] == "private-default"
+    assert "private" not in out
     assert "Playwright overview text" in out
     assert "(inline)" not in out
 
