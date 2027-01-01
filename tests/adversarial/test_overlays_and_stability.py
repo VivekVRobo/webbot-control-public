@@ -1,6 +1,10 @@
 """Permanent regression tests for overlay/cookie dismissal, DOM stability, Amazon blank-shell hydration, and diversity scoreboard."""
 from __future__ import annotations
 
+import pytest
+from playwright.sync_api import Locator
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 from core.autonomous.actor import AutonomousActor
 from core.autonomous.overlays import dismiss_blocking_overlays
 from core.autonomous.perception import PagePerceiver
@@ -29,6 +33,65 @@ def test_overlay_dismisser_prefers_reject_and_unblocks_click(fresh_page):
     act = AutonomousActor.execute_instruction(fresh_page, "click Show Specs")
     assert act.success is True
     assert fresh_page.evaluate("document.body.dataset.ok") == "1"
+
+
+@pytest.mark.parametrize("timeouts, expected", [(1, ["Reject All"]), (2, [])])
+def test_overlay_never_falls_back_to_accept_on_unreadable_choice(fresh_page, monkeypatch, timeouts, expected):
+    fresh_page.set_content("""
+        <div role="dialog" aria-modal="true" onclick="window.choices.push(event.target.innerText)">
+          <button>Accept All Cookies</button>
+          <button>Reject All</button>
+        </div>
+        <script>window.choices = []</script>
+    """)
+    read_text = Locator.inner_text
+    reads = 0
+
+    def read_choice(locator, **kwargs):
+        nonlocal reads
+        text = read_text(locator, **kwargs)
+        if text == "Reject All":
+            reads += 1
+            if reads <= timeouts:
+                raise PlaywrightTimeoutError("Synthetic label timeout")
+        return text
+
+    monkeypatch.setattr(Locator, "inner_text", read_choice)
+    result = dismiss_blocking_overlays(fresh_page, max_attempts=2)
+    assert fresh_page.evaluate("window.choices") == expected
+    assert reads == 2
+    assert result.count == len(expected)
+
+
+def test_overlay_stops_when_frame_check_fails(fresh_page, monkeypatch):
+    fresh_page.set_content("""
+        <div role="dialog" aria-modal="true">
+          <button onclick="window.closedDialog = true">Close</button>
+        </div>
+    """)
+    locate = Locator.locator
+
+    def fail_frame_check(locator, selector, **kwargs):
+        if selector.startswith("iframe"):
+            raise RuntimeError("Synthetic frame inspection failure")
+        return locate(locator, selector, **kwargs)
+
+    monkeypatch.setattr(Locator, "locator", fail_frame_check)
+    assert not dismiss_blocking_overlays(fresh_page).dismissed
+    assert not fresh_page.evaluate("Boolean(window.closedDialog)")
+
+
+def test_overlay_does_not_retry_uncertain_click(fresh_page, monkeypatch):
+    fresh_page.set_content('<div role="dialog" aria-modal="true"><button>Close</button></div>')
+    attempts = []
+
+    def uncertain_click(locator, **kwargs):
+        attempts.append(locator)
+        raise PlaywrightTimeoutError("Synthetic click timeout")
+
+    monkeypatch.setattr(Locator, "click", uncertain_click)
+    assert not dismiss_blocking_overlays(fresh_page).dismissed
+    assert len(attempts) == 1
 
 
 def test_overlay_dismisser_never_touches_sensitive_or_captcha_dialogs(fresh_page):
