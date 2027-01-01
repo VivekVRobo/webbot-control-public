@@ -144,6 +144,8 @@ For `batch`, supply a UTF-8 CSV with unique, nonblank column names and one row p
 
 A header-only CSV or an empty JSON array stops the command before it opens a browser. A malformed row also stops the entire batch, even when earlier rows are valid. To run one job with the template defaults, use `workflow` or pass `[{}]` as the JSON input.
 
+Each row overrides the template defaults independently. For example, `[{"query":"Playwright"}, {}, {"query":""}]` runs `wikipedia_search` with `Playwright`, then the template's default query, then an empty string. An empty CSV field also overrides the default.
+
 ### Local operator dashboard & MCP server
 ```bash
 # Local-only FastAPI dashboard (127.0.0.1)
