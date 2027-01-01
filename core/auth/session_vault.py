@@ -19,7 +19,7 @@ class SessionVault:
 
     def __init__(self, root_dir: Path | str | None = None):
         self.root_dir = Path(root_dir) if root_dir else ROOT_PROFILES_DIR
-        self.root_dir.mkdir(parents=True, exist_ok=True)
+        # resolve_profile_dir creates parents on demand. CLI imports must stay read-only.
 
     def resolve_profile_dir(
         self,

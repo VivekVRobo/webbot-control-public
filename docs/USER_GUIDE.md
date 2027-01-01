@@ -110,6 +110,17 @@ python bot.py chatgpt send "Explain recursion in 2 sentences" --account default
 ```
 
 ### Run YAML workflows & batches
+
+Use the installed CLI to inspect a template before running it.
+
+```bash
+webbot workflow wikipedia_search --preview
+```
+
+The JSON shows the app, variable names and steps in declaration order. Each step includes its ID, action and extraction type. The preview reads local YAML and stops before opening a browser or creating a mission. It cannot verify live selectors or predict which branches will run. A matching template in the current directory’s `workflows/` folder overrides the bundled example.
+
+Omit `--preview` to run the workflow. Use `batch` for multiple inputs.
+
 ```bash
 python bot.py workflow wikipedia_search --var query="Playwright"
 python bot.py batch wikipedia_search --input jobs.csv --workers 2 --failure-budget 5

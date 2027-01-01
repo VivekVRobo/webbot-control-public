@@ -101,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     # 9. workflow: bot workflow <name> --param value
     wf_p = sub.add_parser("workflow", help="Run a named workflow template")
     wf_p.add_argument("name", help="Workflow name (e.g. chatgpt_generate_image, gmail_send)")
+    wf_p.add_argument("--preview", action="store_true", help="Print a JSON outline offline without running any steps")
     wf_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
     wf_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     wf_p.add_argument("--shared", action="store_true", default=True, help="Use shared profile (default: True)")
