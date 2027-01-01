@@ -1,11 +1,11 @@
 name: Adapter Verification / Selector Fix
 description: Report live verification results or selector drift for one of the 131 adapters in apps/.
-labels: ["adapter"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        We honestly track coverage (`Core engine + 5 live signed-in + 23 live public adapters verified; remaining ~103 mock-tested`). Please do **not** request CAPTCHA/anti-bot bypasses or paste cookies/session data.
+        Include the verification date and distinguish live checks from mock tests. Please do **not** request CAPTCHA/anti-bot bypasses or paste cookies/session data.
   - type: input
     id: app_id
     attributes:
