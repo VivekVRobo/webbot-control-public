@@ -109,6 +109,12 @@ python bot.py wikipedia search "Python" --headless
 python bot.py chatgpt send "Explain recursion in 2 sentences" --account default
 ```
 
+### Run a sequence of actions
+
+`webbot chain --help` lists the actions and their arguments. An unknown action or a missing trailing argument stops the command before the browser starts.
+
+Each step must succeed before the next one runs. On a pause, cancellation or failure (including a timeout), `chain` reports the step ID and state on stderr and exits with code 1. It does not retry or undo earlier actions. Check what already happened before running the chain again.
+
 ### Run YAML workflows & batches
 
 Use the installed CLI to inspect a template before running it.

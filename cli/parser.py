@@ -88,7 +88,10 @@ def build_parser() -> argparse.ArgumentParser:
     # 8. chain: bot chain <app> <actions...>
     chain_p = sub.add_parser("chain", help="Execute a chain of actions on a web app")
     chain_p.add_argument("app", help="Application ID (e.g. wikipedia, github)")
-    chain_p.add_argument("actions", nargs="+", help="Action tokens: type 'selector' 'text' | click 'target' | wait navigation | scrape 'selector'")
+    chain_p.add_argument(
+        "actions", nargs="+",
+        help="Actions: navigate URL | type SELECTOR TEXT | click TARGET | wait STRATEGY | scrape SELECTOR | screenshot",
+    )
     chain_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
     chain_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     chain_p.add_argument("--shared", action="store_true", default=True, help="Use shared profile (default: True)")

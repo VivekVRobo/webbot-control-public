@@ -22,6 +22,7 @@ def cmd_chain(args: argparse.Namespace) -> int:
     from core.engine.action_chain import ActionChain
     from core.engine.step_executor import StepExecutor
     from core.runtime.context import ExecutionContext
+    from core.runtime.contracts import StepState
 
     raw_b = getattr(args, "browser", None) or "chrome"
     b_choice = "edge" if raw_b == "msedge" else raw_b
@@ -58,8 +59,8 @@ def cmd_chain(args: argparse.Namespace) -> int:
             chain.screenshot()
             i += 1
         else:
-            print(f"⚠️  Unknown chain token: {tokens[i]}", file=sys.stderr)
-            i += 1
+            print(f"Unknown or incomplete chain action at token {i + 1}. See 'webbot chain --help'.", file=sys.stderr)
+            return 1
 
     workflow = chain.compile()
     print("═" * 60)
@@ -99,7 +100,8 @@ def cmd_chain(args: argparse.Namespace) -> int:
     try:
         for step in workflow.steps:
             result = executor.execute(step, ctx)
-            status_icon = "✅" if result.state == "succeeded" else "❌"
+            succeeded = result.state == StepState.SUCCEEDED
+            status_icon = "✅" if succeeded else "❌"
             print(f"  {status_icon} {step.step_id} ({step.action.type}:{step.action.target}) → {result.state}")
             if result.error:
                 print(f"     Error: {result.error}")
@@ -109,8 +111,8 @@ def cmd_chain(args: argparse.Namespace) -> int:
                     print(f"     📄 Extracted: {art.content[:200]}")
                 if art.path:
                     print(f"     💾 Saved: {art.path}")
-            if result.state in ("failed_fatal", "cancelled"):
-                print("❌ Chain aborted due to fatal failure", file=sys.stderr)
+            if not succeeded:
+                print(f"Chain stopped at {step.step_id} ({result.state}).", file=sys.stderr)
                 return 1
     finally:
         if bot:
