@@ -41,10 +41,9 @@ python bot.py doctor --system
 
 # Run a zero-adapter goal on any public URL (dry-run blocks mutating actions)
 python bot.py do https://en.wikipedia.org "search Python programming" --headless --dry-run
-
-# Inspect the 131-app catalog or scaffold a new adapter
-python bot.py scaffold --app example_app --category productivity --name "Example App" --url "https://example.com"
 ```
+
+To create a new adapter, follow the [contributor guide](CONTRIBUTING.md#adding-a-new-adapter). The scaffold command writes starter files into the checkout.
 
 ---
 

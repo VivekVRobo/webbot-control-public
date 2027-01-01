@@ -58,14 +58,21 @@ def cmd_reset_profile(args: argparse.Namespace) -> int:
 
 
 def cmd_scaffold(args: argparse.Namespace) -> int:
-    path = BotScaffolder.scaffold(
-        app_id=args.app,
-        category=args.category,
-        app_name=args.name,
-        default_url=args.url,
-    )
-    print(f"✅ Successfully scaffolded bot '{args.app}' at {path}")
-    print(f"   Run: python bot.py {args.app} login")
+    try:
+        path = BotScaffolder.scaffold(
+            app_id=args.app,
+            category=args.category,
+            app_name=args.name,
+            default_url=args.url,
+        )
+    except FileExistsError:
+        print("Adapter ID or destination already exists. Choose another ID or edit the existing files.", file=sys.stderr)
+        return 1
+    except (ValueError, OSError) as exc:
+        print(f"Cannot scaffold adapter: {exc}", file=sys.stderr)
+        return 1
+    print(f"Created adapter '{path.name}' at {path}")
+    print("Add matching APP_CAPABILITIES and SERVICE_POLICIES entries, then run python bot.py list.")
     return 0
 
 

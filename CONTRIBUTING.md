@@ -64,11 +64,12 @@ Current coverage status:
 4. Open a PR using the `Adapter Verification / Selector Fix` issue template notes (site URL checked, date verified, public vs signed-in, read-only test result). Never attach raw cookies or unredacted screenshots containing private data.
 
 ### Adding a new adapter
-1. Scaffold it with:
+1. Choose a new app ID and category that work as Python package names. Run the generator from an editable checkout.
    ```bash
-   python bot.py scaffold --app <app_id> --category <cat> --name "<Display Name>" --url "https://..."
+   python bot.py scaffold --app example_app --category productivity --name "Example App" --url "https://example.com"
    ```
-2. Add matching entries in **both** `core/runtime/capabilities.py` (`APP_CAPABILITIES`) and `core/policy/rate_limiter.py` (`SERVICE_POLICIES`) so the 1:1 registry check passes.
+   The generator creates a starter package under `apps/<category>/<app_id>/`. It refuses an existing destination or an app ID used in another category. Edit the generated files directly after the first run.
+2. Customize the selectors and actions, then test the health check with a synthetic page. Add matching entries in **both** `core/runtime/capabilities.py` (`APP_CAPABILITIES`) and `core/policy/rate_limiter.py` (`SERVICE_POLICIES`) so the 1:1 registry check passes.
 3. Confirm `python bot.py list` and the deterministic test suite pass.
 
 > **Note on `chatgpt/`:** The standalone `chatgpt/` engine (67 files) is maintenance-only for legacy scripts and backwards compatibility (`cli/commands/apps.py` reads its DB only for `--reconcile-stale`). New ChatGPT features belong in `apps/ai/chatgpt/`.
