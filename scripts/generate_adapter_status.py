@@ -46,8 +46,8 @@ def build_status_markdown(
             status_label = f"`{st}` ({lat} ms)" if lat != "" else f"`{st}`"
             status_counts[st] += 1
         elif caps.authentication_required:
-            status_label = "`mock-tested` (PRs welcome)"
-            status_counts["mock_tested_auth"] += 1
+            status_label = "`not checked in this run`"
+            status_counts["signed_in_unchecked"] += 1
         else:
             status_label = "`public-unprobed`"
             status_counts["public_unprobed"] += 1
@@ -92,8 +92,7 @@ def main() -> int:
     canary_report: dict[str, Any] | None = None
     if args.canary:
         canary_path = Path(args.canary)
-        if canary_path.exists():
-            canary_report = json.loads(canary_path.read_text(encoding="utf-8"))
+        canary_report = json.loads(canary_path.read_text(encoding="utf-8"))
 
     md = build_status_markdown(
         canary_report=canary_report,

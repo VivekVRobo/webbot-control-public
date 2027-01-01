@@ -1,6 +1,6 @@
 # Contributing to WebBot Control
 
-Thanks for helping improve `webbot-control`! Contributions of all sizes are welcome — especially live verification and selector fixes for the ~103 mock-tested adapters in `apps/`.
+Thanks for helping improve `webbot-control`! Contributions of all sizes are welcome — especially live verification and selector fixes for adapters in `apps/`.
 
 ---
 
@@ -54,9 +54,8 @@ print(f'Registry aligned: {len(apps)} apps')
 
 Current coverage status:
 - **Core engine:** Deterministic test suite verified in CI
-- **5 live signed-in adapters:** Verified via local opt-in canary runs
-- **23 live public adapters:** Verified against live unauthenticated pages
-- **~103 remaining adapters:** Mock/contract-tested only (PRs welcome!)
+- **23 public adapters** are checked by the weekly read-only workflow. The [dated matrix](docs/ADAPTER_STATUS.md) records results, including blocked checks and errors.
+- **108 signed-in adapters** require opt-in local checks. Five were previously reported as tested locally. Keep local evidence separate from the public run.
 
 ### Updating an existing adapter's selectors
 1. Confirm selector drift using a read-only check (`python scripts/canary_batch_audit.py --apps <app_id> --headless` or a local `config/canaries.yaml`).
