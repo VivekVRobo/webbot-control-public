@@ -96,3 +96,19 @@ Current coverage status:
 - [ ] Deterministic Tier A pytest suite passes
 - [ ] Any new behavior includes unit tests using mock/offline fixtures
 - [ ] Respects ethical no-bypass stance and existing `SafetyGate` defaults
+
+## Release checks
+
+Check the dependency audit summary, including advisories without a published fix. Scanner errors fail the job. Findings remain advisory and generate an Actions warning.
+
+A release tag must match the version in `pyproject.toml` with a leading `v`. The release workflow publishes through the GitHub environment `pypi`. For an `invalid-publisher` error, check the following fields in the project's PyPI publishing settings, or in the pending publisher settings for a first release.
+
+| PyPI field | Expected value |
+| --- | --- |
+| Project | `webbot-control` |
+| Owner | `VivekVRobo` |
+| Repository | `webbot-control-public` |
+| Workflow filename | `release.yml` |
+| Environment | `pypi` |
+
+See [PyPI's troubleshooting guide](https://docs.pypi.org/trusted-publishers/troubleshooting/). A GitHub release alone does not confirm that the distribution reached PyPI.
