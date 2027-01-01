@@ -8,7 +8,7 @@ Complete step-by-step setup for **Windows**, **macOS**, and **Linux** users. Eve
 
 - **Python `3.11`, `3.12`, or `3.13`** (`python --version` or `python3 --version`)
 - **Git** (`git --version`)
-- **Optional:** Google Chrome, Brave, or Microsoft Edge (Playwright's bundled Chromium works out of the box if none are installed)
+- **Browser:** Chrome is the default. The installation steps below also install Playwright Chromium, which you can select explicitly for automation.
 
 ---
 
@@ -78,7 +78,11 @@ WebBot Control never stores or uploads credentials. Browser sessions live locall
 - **Default shared profile:** `profiles/shared/default/` (sign in once, reused across adapters)
 - **Named accounts:** pass `--account work` or `--account personal` → `profiles/shared/<name>/`
 - **Isolated per-app profile:** pass `--isolated` → `profiles/<app_id>/<account>/`
-- **Browser choice:** pass `--browser chrome`, `--browser brave`, or `--browser edge`
+- **Browser choice:** pass `--browser chrome`, `--browser brave`, or `--browser edge`.
+
+To launch Playwright Chromium, put `--browser chromium` after `inspect`, `auto`, `do`, `chain`, `workflow`, `batch`, `campaign` or `mission resume`. The global option, native login, adapter `run` and `reset-profile` still use installed browsers.
+
+Chrome and Chromium use the same shared profile by default. For the [offline browser demo](../README.md#quickstart-fresh-pc), `--isolated` selects a separate per-app profile and avoids attaching to a running shared browser.
 
 ### Sign in manually to a site you own
 ```bash
@@ -98,7 +102,7 @@ python bot.py reset-profile --account default --browser chrome
 
 ### Zero-adapter task on any public URL
 ```bash
-python bot.py do https://en.wikipedia.org "search Python programming" --headless --dry-run
+python bot.py do https://en.wikipedia.org "search Python programming" --browser chromium --isolated --headless --dry-run
 ```
 - `--dry-run` blocks mutating actions via `SafetyGate`.
 - Add `--save-workflow workflows/learned/<name>.yaml` to save verified steps for deterministic replay.
