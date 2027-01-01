@@ -12,6 +12,24 @@ import pytest
 import bot
 
 
+@pytest.mark.parametrize("mode", [[], ["--preview"]], ids=["run", "preview"])
+@pytest.mark.parametrize("invalid", ["private-input", "=private-input", "  =private-input"])
+def test_invalid_override_stops_before_execution(mode, invalid, monkeypatch, capsys):
+    monkeypatch.setattr(
+        "cli.commands.workflows.registry.discover_all",
+        Mock(side_effect=AssertionError("unexpected adapter discovery")),
+    )
+    monkeypatch.setattr(
+        sys, "argv",
+        ["webbot", "workflow", "wikipedia_search", *mode, "--var", "query=private-valid", "--var", invalid],
+    )
+    assert bot.main() == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "--var" in captured.err and "key=value" in captured.err
+    assert "private" not in captured.err
+
+
 @pytest.fixture
 def preview(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)

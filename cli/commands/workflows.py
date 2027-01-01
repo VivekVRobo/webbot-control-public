@@ -176,12 +176,14 @@ def cmd_workflow(args: argparse.Namespace) -> int:
             print(f"   • {name}", file=sys.stderr)
         return 1
 
-    # Parse variables
+    # Never silently run with a template default after a malformed override.
     variables = {}
-    for var_str in getattr(args, "var", []):
-        if "=" in var_str:
-            k, v = var_str.split("=", 1)
-            variables[k.strip()] = v.strip()
+    for index, assignment in enumerate(getattr(args, "var", []), start=1):
+        key, separator, value = assignment.partition("=")
+        if not separator or not key.strip():
+            print(f"Invalid --var #{index}. Expected key=value with a nonblank key.", file=sys.stderr)
+            return 1
+        variables[key.strip()] = value.strip()
     if getattr(args, "preview", False):
         return _preview_workflow(workflows[args.name], variables)
 
@@ -192,7 +194,7 @@ def cmd_workflow(args: argparse.Namespace) -> int:
     print(f"📋 WORKFLOW: {workflow.name}")
     print(f"   App: {workflow.app_id}")
     print(f"   Steps: {len(workflow.steps)}")
-    print(f"   Variables: {workflow.variables}")
+    print(f"   Variables: {len(workflow.variables)}")
     print("═" * 60)
 
     registry.discover_all()
