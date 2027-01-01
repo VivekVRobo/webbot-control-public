@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import argparse
 
+_NATIVE_BROWSERS = ("chrome", "brave", "edge", "msedge")
+_PLAYWRIGHT_BROWSERS = (*_NATIVE_BROWSERS, "chromium")
+
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
@@ -10,7 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Web Automation Engine — Master Control Gateway for Web Applications",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default="chrome",
+    p.add_argument("--browser", choices=_NATIVE_BROWSERS, default="chrome",
                    help="Browser engine to use (chrome, brave, edge). Default: chrome.")
     p.add_argument("--account", default="default", help="Account workspace/profile (default: 'default', e.g. 'share1', 'share2', 'work')")
     p.add_argument("--profile", default=None, help="Custom profile name (e.g. 'work') or custom folder path")
@@ -59,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--shared", action="store_true", default=True, help="Use unified shared browser profile (default: True)")
     run_p.add_argument("--isolated", action="store_true", help="Use isolated per-app profile instead of shared profile")
     run_p.add_argument("--profile", default=None, help="Custom profile name or directory")
-    run_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    run_p.add_argument("--browser", choices=_NATIVE_BROWSERS, default=None, help="Browser engine")
     run_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     run_p.add_argument("--account", default="default", help="Account profile to use (default: 'default', e.g. 'share1', 'share2')")
     run_p.add_argument("--copy-code", action="store_true", help="Automatically copy extracted code blocks to Windows clipboard")
@@ -71,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     # 6. inspect: bot inspect <url>
     inspect_p = sub.add_parser("inspect", help="Inspect any URL and extract its interactive elements")
     inspect_p.add_argument("url", help="Target website URL to inspect")
-    inspect_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    inspect_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     inspect_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     inspect_p.add_argument("--profile-only", action="store_true", help="Print detected composable SiteProfile & active playbooks as JSON")
 
@@ -79,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     auto_p = sub.add_parser("auto", help="Execute an autonomous instruction on any arbitrary website")
     auto_p.add_argument("url", help="Target website URL")
     auto_p.add_argument("instruction", help="Natural language instruction (e.g. 'click Sign in', 'search for python')")
-    auto_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    auto_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     auto_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     auto_p.add_argument("--shared", action="store_true", default=True, help="Use unified shared browser profile (default: True)")
     auto_p.add_argument("--isolated", action="store_true", help="Use isolated per-app profile")
@@ -92,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
         "actions", nargs="+",
         help="Actions: navigate URL | type SELECTOR TEXT | click TARGET | wait STRATEGY | scrape SELECTOR | screenshot",
     )
-    chain_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    chain_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     chain_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     chain_p.add_argument("--shared", action="store_true", default=True, help="Use shared profile (default: True)")
     chain_p.add_argument("--isolated", action="store_true", help="Use isolated per-app profile")
@@ -105,7 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     wf_p = sub.add_parser("workflow", help="Run a named workflow template")
     wf_p.add_argument("name", help="Workflow name (e.g. chatgpt_generate_image, gmail_send)")
     wf_p.add_argument("--preview", action="store_true", help="Print a JSON outline offline without running any steps")
-    wf_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    wf_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     wf_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     wf_p.add_argument("--shared", action="store_true", default=True, help="Use shared profile (default: True)")
     wf_p.add_argument("--isolated", action="store_true", help="Use isolated per-app profile")
@@ -120,7 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
     batch_p.add_argument("--input", required=True, help="Input file (CSV or JSON) with one row per job")
     batch_p.add_argument("--workers", type=int, default=1, help="Number of concurrent workers")
     batch_p.add_argument("--accounts", default=None, help="Optional comma-separated account names (e.g. work,personal) for multi-process parallel batching")
-    batch_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    batch_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     batch_p.add_argument("--headless", action="store_true", default=True, help="Run headless (default for batch)")
     batch_p.add_argument("--headed", action="store_true", help="Run batch visibly (overrides --headless, useful for Cloudflare-gated apps)")
     batch_p.add_argument("--async-tabs", action="store_true", help="Use playwright.async_api overlapping multi-tab execution inside 1 context")
@@ -146,7 +149,7 @@ def build_parser() -> argparse.ArgumentParser:
     camp_p.add_argument("--max-per-session", type=int, default=15, help="Rotate browser tab every N jobs to reduce chat/DOM drift (0 = disable)")
     camp_p.add_argument("--dedup", action="store_true", help="Skip duplicate media artifacts via SHA-256 + perceptual aHash")
     camp_p.add_argument("--dry-run", action="store_true", help="Validate manifest, safety gates, and plan without launching a browser")
-    camp_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    camp_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     camp_p.add_argument("--account", default="default", help="Account profile name")
     camp_p.add_argument("--headless", action="store_true", default=True, help="Run headless (default)")
     camp_p.add_argument("--headed", action="store_true", help="Run visibly (overrides --headless)")
@@ -165,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     resume_p = msn_sub.add_parser("resume", help="Resume a paused/failed mission")
     resume_p.add_argument("mission_id", help="Mission ID")
     resume_p.add_argument("--account", default="default", help="Account profile (default: 'default')")
-    resume_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default="chrome", help="Browser engine")
+    resume_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default="chrome", help="Browser engine")
     resume_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     resume_p.add_argument("--isolated", action="store_true", help="Use isolated per-app profile")
     abort_p = msn_sub.add_parser("abort", help="Abort a running mission")
@@ -174,7 +177,7 @@ def build_parser() -> argparse.ArgumentParser:
     # 12. reset-profile: bot reset-profile [--account default] [--browser chrome] [--app app_id] [--isolated]
     reset_p = sub.add_parser("reset-profile", help="Reset/wipe a browser profile to start fresh with clean state")
     reset_p.add_argument("--account", default="default", help="Account profile to reset (default: 'default')")
-    reset_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default="chrome", help="Browser engine")
+    reset_p.add_argument("--browser", choices=_NATIVE_BROWSERS, default="chrome", help="Browser engine")
     reset_p.add_argument("--app", default="shared", help="App ID if resetting an isolated profile")
     reset_p.add_argument("--isolated", action="store_true", help="Reset an isolated per-app profile")
 
@@ -210,7 +213,7 @@ def build_parser() -> argparse.ArgumentParser:
     do_p.add_argument("--replan", action="store_true", help="Force fresh planning and overwrite any cached task plan")
     do_p.add_argument("--no-learning", action="store_true", help="Disable Layer 1/2 trajectory logging and contextual bandit selection")
     do_p.add_argument("--allow-domain", action="append", default=[], help="Restrict execution to allowed domain(s)")
-    do_p.add_argument("--browser", choices=["chrome", "brave", "edge", "msedge"], default=None, help="Browser engine")
+    do_p.add_argument("--browser", choices=_PLAYWRIGHT_BROWSERS, default=None, help="Browser engine")
     do_p.add_argument("--headless", action="store_true", help="Run browser in headless mode")
     do_p.add_argument("--shared", action="store_true", default=True, help="Use shared profile (default: True)")
     do_p.add_argument("--isolated", action="store_true", help="Use isolated profile")

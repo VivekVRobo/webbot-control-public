@@ -23,13 +23,16 @@ python bot.py workflow wikipedia_search --preview
 
 The preview works offline, even before you install Chromium. It prints a JSON outline of five steps. Look for `type_query`, `submit_search`, and the two text extractions. It leaves Wikipedia untouched and omits variable values, selectors and action targets.
 
-Finish the browser setup when you’re ready to run live tasks.
+Next, try a real browser locally. This example opens a small HTML page from the command line and reads its heading. It needs no website or login.
 
 ```bash
 python -m playwright install chromium
 # Linux only: python -m playwright install-deps chromium
+webbot chain offline_demo navigate "data:text/html,<h1>WebBot ready</h1>" scrape h1 --browser chromium --headless --isolated
 python bot.py list
 ```
+
+Look for `Extracted: WebBot ready`. The demo uses a separate local profile for `offline_demo`. Chrome remains the default for browser commands. To use the Chromium build installed above, put `--browser chromium` after a [supported subcommand](docs/USER_GUIDE.md#4-how-profiles--login-work-on-your-pc).
 
 Need full Windows/macOS/Linux setup, login/profile flow, env vars, or troubleshooting? See **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** and **[.env.example](.env.example)**.
 
@@ -40,7 +43,7 @@ Useful next commands:
 python bot.py doctor --system
 
 # Run a zero-adapter goal on any public URL (dry-run blocks mutating actions)
-python bot.py do https://en.wikipedia.org "search Python programming" --headless --dry-run
+python bot.py do https://en.wikipedia.org "search Python programming" --browser chromium --isolated --headless --dry-run
 ```
 
 To create a new adapter, follow the [contributor guide](CONTRIBUTING.md#adding-a-new-adapter). The scaffold command writes starter files into the checkout.
