@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from apps.registry import registry
@@ -253,9 +255,40 @@ def cmd_workflow(args: argparse.Namespace) -> int:
         runner.close()
 
 
-def cmd_batch(args: argparse.Namespace) -> int:
-    import csv as _csv
+def _load_batch_inputs(path: Path) -> list[dict]:
+    """Validate the entire batch before starting any jobs, including the first one."""
+    suffix = path.suffix.lower()
+    if suffix not in {".csv", ".json"}:
+        raise ValueError("expected a .csv or .json file")
 
+    rows: list[dict] = []
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        if suffix == ".csv":
+            reader = csv.DictReader(handle, strict=True)
+            headers = reader.fieldnames or []
+            if any(not field.strip() for field in headers):
+                raise ValueError("blank CSV column name")
+            if len(set(headers)) != len(headers):
+                raise ValueError("duplicate CSV column name")
+            for row in reader:
+                # DictReader uses a None key for extra columns and None values for missing ones.
+                if None in row or None in row.values():
+                    raise ValueError(f"wrong number of columns on CSV line {reader.line_num}")
+                rows.append(row)
+        else:
+            data = json.load(handle)
+            rows = data if isinstance(data, list) else [data]
+            for index, item in enumerate(rows, 1):
+                if not isinstance(item, dict):
+                    raise TypeError(f"JSON item {index} must be an object")
+
+    # MissionRunner defaults to a single job when given an empty list.
+    if not rows:
+        raise ValueError("no jobs found in batch input")
+    return rows
+
+
+def cmd_batch(args: argparse.Namespace) -> int:
     from core.browser import UniversalBrowser
     from core.engine.mission_runner import MissionRunner
     from core.engine.workflow_compiler import WorkflowCompiler
@@ -275,19 +308,22 @@ def cmd_batch(args: argparse.Namespace) -> int:
 
     workflow = WorkflowCompiler.from_yaml(workflows[args.name])
 
-    # Load inputs from CSV or JSON
-    input_file = args.input
-    inputs: list[dict] = []
-    if input_file.endswith(".csv"):
-        with open(input_file, "r", encoding="utf-8") as f:
-            reader = _csv.DictReader(f)
-            inputs = [dict(row) for row in reader]
-    elif input_file.endswith(".json"):
-        with open(input_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            inputs = data if isinstance(data, list) else [data]
-    else:
-        print(f"❌ Unsupported input format: {input_file} (use .csv or .json)", file=sys.stderr)
+    try:
+        inputs = _load_batch_inputs(Path(args.input))
+    except OSError as exc:
+        print(f"Cannot read batch input ({exc.strerror}).", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError:
+        print("Batch input must use UTF-8.", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as exc:
+        print(f"Invalid JSON at line {exc.lineno}, column {exc.colno}.", file=sys.stderr)
+        return 1
+    except csv.Error:
+        print("Invalid CSV. Check quoting and field sizes.", file=sys.stderr)
+        return 1
+    except (TypeError, ValueError) as exc:
+        print(f"Invalid batch input: {exc}.", file=sys.stderr)
         return 1
 
     print("═" * 60)

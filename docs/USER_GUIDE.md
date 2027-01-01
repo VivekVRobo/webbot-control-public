@@ -126,6 +126,10 @@ python bot.py workflow wikipedia_search --var query="Playwright"
 python bot.py batch wikipedia_search --input jobs.csv --workers 2 --failure-budget 5
 ```
 
+For `batch`, supply a UTF-8 CSV with unique, nonblank column names and one row per job, or a JSON object or array of objects. UTF-8 files with a byte order mark are supported. Each CSV row must match the header width. Leave a field empty by keeping its delimiter.
+
+A header-only CSV or an empty JSON array stops the command before it opens a browser. A malformed row also stops the entire batch, even when earlier rows are valid. To run one job with the template defaults, use `workflow` or pass `[{}]` as the JSON input.
+
 ### Local operator dashboard & MCP server
 ```bash
 # Local-only FastAPI dashboard (127.0.0.1)
