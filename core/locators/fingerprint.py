@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 from playwright.sync_api import Frame, Locator, Page
 
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_ERRORS
+
 log = logging.getLogger("core.locators.fingerprint")
 
 
@@ -84,7 +86,7 @@ class ElementFingerprint:
                 in_shadow_dom=bool(data["in_shadow_dom"]),
                 signature_hash=sig_hash,
             )
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("FINGERPRINT_CAPTURE_FAILED error=%r", exc)
             return None
 
@@ -97,8 +99,8 @@ class FingerprintMatcher:
         roots: list[Page | Frame] = [page]
         try:
             roots.extend(f for f in page.frames if f != page.main_frame)
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except PLAYWRIGHT_ERRORS as _exc:
+            log.debug("Ignored frame enumeration error: %r", _exc)
 
         for root in roots:
             found = cls._match_in_root(root, fp)
@@ -122,8 +124,8 @@ class FingerprintMatcher:
                 cand = root.get_by_role(eff_role, name=eff_name, exact=False).first  # type: ignore[arg-type]
                 if cls._exists(cand):
                     return cand
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except DOM_PROBE_ERRORS as _exc:
+                log.debug("Ignored role fingerprint match error: %r", _exc)
 
         # 3. Escaped attribute matches
         if fp.aria_label:
@@ -187,8 +189,8 @@ class FingerprintMatcher:
                 cand = root.locator(scored).first
                 if cls._exists(cand):
                     return cand
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except DOM_PROBE_ERRORS as _exc:
+            log.debug("Ignored scored fingerprint match error: %r", _exc)
 
         return None
 
@@ -196,7 +198,8 @@ class FingerprintMatcher:
     def _exists(loc: Locator) -> bool:
         try:
             return loc.count() > 0
-        except Exception:  # noqa: BLE001
+        except PLAYWRIGHT_ERRORS as _exc:
+            log.debug("Ignored locator exists error: %r", _exc)
             return False
 
     @staticmethod

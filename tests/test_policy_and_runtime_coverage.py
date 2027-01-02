@@ -244,7 +244,20 @@ def test_resilient_actor_fallback_tiers_and_select_option(monkeypatch):
         def is_visible(self, timeout=0):
             return True
 
-        def evaluate(self, _js):
+        def evaluate(self, js):
+            if "aria_label" in str(js):
+                return {
+                    "tag": "select",
+                    "aria_label": "",
+                    "role": "combobox",
+                    "placeholder": "",
+                    "text_snippet": "",
+                    "type_attr": "",
+                    "data_testid": "",
+                    "parent_tag": "form",
+                    "container": "form",
+                    "in_shadow_dom": False,
+                }
             return "select"
 
         def select_option(self, label=None, value=None):

@@ -13,6 +13,8 @@ from typing import Any, ClassVar
 
 from playwright.sync_api import Locator, Page
 
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
+
 log = logging.getLogger("core.durability.reasoner")
 
 
@@ -75,7 +77,8 @@ def _is_page_open(page: Any) -> bool:
     if hasattr(page, "is_closed"):
         try:
             return not page.is_closed()
-        except Exception:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+            log.debug("Ignored page.is_closed() error: %r", _exc)
             return False
     return True
 
@@ -245,7 +248,7 @@ class DiagnosticReasoner:
                     confidence=0.85,
                 ))
 
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.debug("PAGE_HEALTH_DIAGNOSIS_ERROR error=%r", exc)
 
         return reports
@@ -486,7 +489,7 @@ class DiagnosticReasoner:
                         confidence=0.95,
                     )
 
-            except Exception as exc:  # noqa: BLE001
+            except DOM_PROBE_ERRORS as exc:
                 log.debug("TARGET_DOM_ANALYSIS_ERROR selector=%s error=%r", selector_str, exc)
 
         # Step 3: Parse Playwright exception text clues
@@ -542,9 +545,9 @@ class DiagnosticReasoner:
                             frame_url=frame.url,
                             confidence=0.99,
                         )
-                except Exception as _exc:  # noqa: BLE001
-                    log.debug("Skipping item after error: %r", _exc)
+                except DOM_PROBE_ERRORS as _exc:
+                    log.debug("Skipping frame probe after error: %r", _exc)
                     continue
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+            log.debug("Ignored outer frame scan error: %r", _exc)
         return None
