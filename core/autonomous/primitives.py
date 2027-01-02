@@ -9,6 +9,8 @@ from typing import Any
 
 from playwright.sync_api import Locator, Page
 
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
+
 log = logging.getLogger("core.autonomous.primitives")
 
 
@@ -291,14 +293,14 @@ def paginate_and_extract(
                         time.sleep(0.4)
                         try:
                             page.wait_for_load_state("domcontentloaded", timeout=3000)
-                        except Exception as _exc:  # noqa: BLE001
-                            log.debug("Ignored error: %r", _exc)
+                        except PLAYWRIGHT_ERRORS as _exc:
+                            log.debug("Ignored wait_for_load_state error: %r", _exc)
                         cur_sig = page.evaluate("() => (document.body ? document.body.innerText : '').slice(0, 4000)")
                         if cur_sig != prev_sig or page.url != prev_url:
                             advanced = True
                             break
-                except Exception as _exc:  # noqa: BLE001
-                    log.debug("Skipping item after error: %r", _exc)
+                except DOM_PROBE_ERRORS as _exc:
+                    log.debug("Skipping pagination candidate after error: %r", _exc)
                     continue
             if advanced:
                 break
@@ -346,8 +348,8 @@ def upload_file(
             if tag_type == "input:file":
                 trigger_locator.set_input_files(str(fp), timeout=timeout_ms)
                 return {"uploaded": True, "strategy": "direct_input", "file_name": fp.name, "file_path": str(fp)}
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except DOM_PROBE_ERRORS as _exc:
+            log.debug("Direct file input probe failed: %r", _exc)
 
         # File-chooser triggered by clicking a button/label
         try:
@@ -355,7 +357,7 @@ def upload_file(
                 trigger_locator.click(timeout=min(timeout_ms, 3000))
             fc_info.value.set_files(str(fp))
             return {"uploaded": True, "strategy": "file_chooser", "file_name": fp.name, "file_path": str(fp)}
-        except Exception as exc:  # noqa: BLE001
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as exc:
             log.debug("FILE_CHOOSER_FALLBACK_ERR error=%r", exc)
 
     # Fallback: first file input on page
@@ -416,8 +418,8 @@ def click_handling_popup(
         new_page = page_info.value
         try:
             new_page.wait_for_load_state("domcontentloaded", timeout=5000)
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except PLAYWRIGHT_ERRORS as _exc:
+            log.debug("Ignored popup wait_for_load_state error: %r", _exc)
         return new_page, True
     except Exception as exc:
         msg_low = str(exc).lower()

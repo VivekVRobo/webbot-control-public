@@ -211,3 +211,19 @@ def test_zero_api_browser_bot_planner_and_grounding_provider(browser_context, tm
         assert "Beta Result" in ext_res.data["extracted"]["items"]
     finally:
         page.close()
+
+
+def test_primitives_narrow_catches_surface_programmer_errors(tmp_path: Path):
+    import pytest
+
+    from core.autonomous.primitives import upload_file
+
+    sample = tmp_path / "note.txt"
+    sample.write_text("ok", encoding="utf-8")
+
+    class BuggyTrigger:
+        def evaluate(self, _script):
+            raise AttributeError("unexpected attribute bug")
+
+    with pytest.raises(AttributeError):
+        upload_file(object(), sample, trigger_locator=BuggyTrigger())  # type: ignore[arg-type]
