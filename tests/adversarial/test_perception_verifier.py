@@ -156,3 +156,79 @@ def test_resolver_invokes_optional_grounding_provider_when_deterministic_fails(b
     assert stub.called is True
     assert resolved is not None
     assert resolved.resolution_tier == "tier4_grounding"
+
+
+def test_verifier_narrow_catches_surface_programmer_errors():
+    from playwright.sync_api import Error as PlaywrightError
+
+    from core.autonomous.verifier import _dom_snapshot, _read_element_state
+
+    class BuggyPage:
+        def evaluate(self, _script):
+            raise AttributeError("unexpected attribute bug")
+
+    with pytest.raises(AttributeError):
+        _dom_snapshot(BuggyPage())  # type: ignore[arg-type]
+
+    class ClosedPage:
+        def evaluate(self, _script):
+            raise PlaywrightError("Target closed")
+
+    assert _dom_snapshot(ClosedPage()) == {"count": 0, "text": "", "dialogs": 0, "alerts": []}  # type: ignore[arg-type]
+
+    class BuggyLocator:
+        def count(self):
+            return 1
+
+        def evaluate(self, _script, timeout=400):
+            raise TypeError("unexpected type bug")
+
+    with pytest.raises(TypeError):
+        _read_element_state(BuggyLocator())  # type: ignore[arg-type]
+
+
+def test_verifier_capture_baseline_handles_none_status_and_cleanup_error():
+    from core.autonomous.verifier import ActionBaseline, EffectVerifier
+
+    class StubPage:
+        url = "https://example.com"
+
+        def __init__(self):
+            self.listeners = {}
+
+        def evaluate(self, _script):
+            return {"count": 1, "text": "hello", "dialogs": 0, "alerts": []}
+
+        def on(self, event, fn):
+            self.listeners[event] = fn
+
+        def remove_listener(self, event, _fn):
+            raise RuntimeError("already closed")
+
+        def title(self):
+            return "Example"
+
+    page = StubPage()
+    baseline = EffectVerifier.capture_baseline(page)  # type: ignore[arg-type]
+    assert isinstance(baseline, ActionBaseline)
+
+    class NoneStatusResp:
+        status = None
+        url = "https://example.com/api"
+        request = type("Req", (), {"resource_type": "fetch"})()
+
+    page.listeners["response"](NoneStatusResp())
+    assert baseline.network_responses == []
+
+    res = EffectVerifier.verify(page, "click", baseline, timeout_ms=0)  # type: ignore[arg-type]
+    assert res.verified is False
+
+
+def test_providers_narrow_json_parsing_and_strip_reasoning():
+    from core.autonomous.providers import _parse_grounding_json, _parse_planner_json
+
+    assert _parse_grounding_json("not json at all") is None
+    assert _parse_grounding_json('{"ref": "e1", "confidence": "bad"}') is None
+
+    parsed = _parse_planner_json('<think>plan carefully</think> {\u201cdone\u201d: true, \u201creason\u201d: \u201cok\u201d}')
+    assert parsed == {"done": True, "reason": "ok"}
