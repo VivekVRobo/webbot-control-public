@@ -55,8 +55,29 @@ def test_mcp_json_rpc_interface(tmp_path: Path):
     assert init_resp["result"]["serverInfo"]["name"] == "webbot-control"
 
     tools_resp = srv.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-    tool_names = {t["name"] for t in tools_resp["result"]["tools"]}
-    assert {"web_mission_status", "web_list_missions", "web_kpis", "web_check_safety", "web_inspect", "web_do"} <= tool_names
+    tools_by_name = {t["name"]: t for t in tools_resp["result"]["tools"]}
+    expected_tools = {
+        "web_mission_status",
+        "web_list_missions",
+        "web_kpis",
+        "web_check_safety",
+        "web_inspect",
+        "web_do",
+    }
+    assert expected_tools <= set(tools_by_name)
+
+    expected_annotations = {
+        "web_mission_status": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+        "web_list_missions": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+        "web_kpis": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+        "web_check_safety": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+        "web_inspect": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True},
+        "web_do": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
+    }
+    for name, expected in expected_annotations.items():
+        ann = tools_by_name[name]["annotations"]
+        assert ann == expected
+        assert all(type(v) is bool for v in ann.values())
 
     safety_resp = srv.handle_request({
         "jsonrpc": "2.0",

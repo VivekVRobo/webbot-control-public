@@ -14,6 +14,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "web_mission_status",
         "description": "Retrieve status and progress counts for a DATR mission.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {"mission_id": {"type": "string"}},
@@ -23,6 +29,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "web_list_missions",
         "description": "List recent DATR missions and stuck-row counts.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -34,11 +46,23 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "web_kpis",
         "description": "Summarize verified step success rate, median latency, and resolution tier counts.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
         "name": "web_check_safety",
         "description": "Evaluate whether a URL and action are allowed by the SafetyGate policy.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -52,6 +76,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "web_inspect",
         "description": "Inspect a URL with unified PagePerceiver (elements + ARIA snapshot).",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -64,6 +94,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "web_do",
         "description": "Execute a safe, verified universal goal on any URL behind SafetyGate.",
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
