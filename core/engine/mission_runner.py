@@ -125,6 +125,8 @@ class MissionRunner:
         ctx.mission_id = mission.mission_id
         ctx.workflow_id = mission.workflow.workflow_id
         ctx.store = self.store
+        original_variables = ctx.variables
+        defaults = {**mission.workflow.variables, **original_variables}
 
         self.store.update_mission_status(mission.mission_id, "running")
         self.store.emit_event(create_event(
@@ -146,7 +148,8 @@ class MissionRunner:
 
                 ctx.job_id = job.job_id
                 self._current_job_id = job.job_id
-                ctx.variables.update(job.input_data)
+                # A missing key must never inherit the preceding job's input.
+                ctx.variables = {**defaults, **job.input_data}
 
                 self.store.emit_event(create_event(
                     mission_id=mission.mission_id,
@@ -190,6 +193,7 @@ class MissionRunner:
                         break
 
         finally:
+            ctx.variables = original_variables
             self._running = False
             self._current_job_id = None
             self._stop_event.set()
