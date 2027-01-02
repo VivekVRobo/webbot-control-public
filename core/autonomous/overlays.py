@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from playwright.sync_api import Locator, Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-from core.errors import PLAYWRIGHT_ERRORS
+from core.errors import PLAYWRIGHT_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 
 log = logging.getLogger("core.autonomous.overlays")
 
@@ -126,7 +126,7 @@ def dismiss_blocking_overlays(page: Page, *, max_attempts: int = 2) -> OverlayDi
             # A missing label could be a higher-priority choice. Discard the whole scan.
             log.debug("Overlay inspection timed out: %r", exc)
             continue
-        except PLAYWRIGHT_ERRORS as exc:
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as exc:
             log.debug("Overlay inspection failed: %r", exc)
             break
 
