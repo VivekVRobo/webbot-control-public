@@ -294,4 +294,20 @@ def build_parser() -> argparse.ArgumentParser:
     r_rej.add_argument("patch_id", help="Patch ID")
     r_rej.add_argument("--reason", default="Rejected by operator", help="Rejection reason")
 
+    # 23. site-pack: list, validate, and export portable YAML Site Packs
+    sp_p = sub.add_parser("site-pack", help="List, validate, and export portable YAML Site Packs")
+    sp_sub = sp_p.add_subparsers(dest="site_pack_command", help="Site-pack subcommands")
+    sp_list = sp_sub.add_parser("list", help="List valid Site Packs in a directory")
+    sp_list.add_argument("--dir", default="workflows/site_packs", help="Site packs root directory")
+    sp_val = sp_sub.add_parser("validate", help="Strictly validate a Site Pack YAML file")
+    sp_val.add_argument("path", help="Path to Site Pack YAML")
+    sp_exp = sp_sub.add_parser("export", help="Create/export a starter portable Site Pack YAML")
+    sp_exp.add_argument("--domain", required=True, help="Bare hostname (e.g. docs.example.org)")
+    sp_exp.add_argument("--flow-id", required=True, help="Flow slug (e.g. docs_search)")
+    sp_exp.add_argument("--action", required=True, help="Primary step action (e.g. search, extract, click)")
+    sp_exp.add_argument("--instruction", default="", help="Optional natural-language instruction")
+    sp_exp.add_argument("--route", default="/", help="Route pattern (default: /)")
+    sp_exp.add_argument("--status", choices=["draft", "verified", "drifted"], default="draft", help="Initial status")
+    sp_exp.add_argument("--dir", default="workflows/site_packs", help="Output root directory")
+
     return p
