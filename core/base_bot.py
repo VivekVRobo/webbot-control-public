@@ -19,6 +19,7 @@ from core.browser import UniversalBrowser
 from core.diagnostics import diagnostics
 from core.diagnostics.trace import StepTrace
 from core.diagnostics.trace import recorder as trace_recorder
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 
 log = logging.getLogger(__name__)
 
@@ -136,7 +137,7 @@ class BaseWebAppBot(ABC):
             try:
                 self.log.info("RESTART_PAGE_NAVIGATING url=%s", self.default_url)
                 self.page.goto(self.default_url, wait_until="domcontentloaded")
-            except Exception as exc:  # noqa: BLE001
+            except PLAYWRIGHT_ERRORS as exc:
                 self.log.warning("RESTART_PAGE_NAVIGATION_FAILED error=%r", exc)
         return self.page
 
@@ -152,8 +153,8 @@ class BaseWebAppBot(ABC):
             try:
                 from core.durability.autonomous_remediator import AutonomousRemediator
                 AutonomousRemediator.sweep_obstacles(self.page)
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+                log.debug("Ignored obstacle sweep error: %r", _exc)
 
     def evaluate_state(self, script: str, *args) -> Any:
         """Lightweight in-browser V8 JavaScript evaluation. ZERO IPC socket bloat."""
@@ -161,7 +162,7 @@ class BaseWebAppBot(ABC):
             return None
         try:
             return self.page.evaluate(script, *args)
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             self.log.debug("EVALUATE_STATE_FAILED error=%r", exc)
             return None
 
