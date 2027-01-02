@@ -57,8 +57,8 @@ class IntentMatcher:
                                 confidence=1.0,
                                 reason=f"Direct element index [{target_idx}] selected",
                             )
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except (ValueError, IndexError) as _exc:
+                log.debug("Ignored invalid direct element index: %r", _exc)
 
         # 2. Determine intended action and payload
         action, target_query, payload = cls._parse_instruction(clean_instr)

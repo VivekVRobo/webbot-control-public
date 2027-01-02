@@ -38,6 +38,8 @@ class WorkflowCompiler:
     @staticmethod
     def from_dict(data: dict[str, Any]) -> WorkflowDefinition:
         """Compile a workflow from a dictionary definition."""
+        if not isinstance(data, dict):
+            raise TypeError(f"Workflow YAML must be a mapping, got {type(data).__name__}")
         steps: list[StepDefinition] = []
         step_ids: list[str] = []
 

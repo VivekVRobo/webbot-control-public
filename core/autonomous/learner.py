@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import Locator, Page
 
+from core.errors import DOM_PROBE_SQLITE_ERRORS
 from core.locators.engine import locators
 from core.scaffold.generator import BotScaffolder
 
@@ -35,7 +36,7 @@ class AutonomousLearner:
             # Use public SelfHealingLocatorEngine API instead of mutating private fields
             locators.record_winner(cache_key, selector, locator)
             log.info("AUTONOMOUS_LEARNER_CACHED key=%s selector=%s", cache_key, selector)
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_SQLITE_ERRORS as exc:
             log.debug("AUTONOMOUS_LEARNER_RECORD_FAILED error=%r", exc)
 
     @classmethod

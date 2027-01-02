@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import yaml
 from playwright.sync_api import Page
 
 from core.autonomous.crystallizer import WorkflowCrystallizer, _slugify
@@ -148,7 +149,7 @@ class PlanCache:
         wf_path = Path(plan_row["workflow_path"])
         try:
             workflow = WorkflowCompiler.from_yaml(str(wf_path))
-        except Exception as exc:  # noqa: BLE001
+        except (OSError, yaml.YAMLError, ValueError, KeyError, TypeError) as exc:
             self.knowledge_store.record_plan_outcome(plan_key, success=False)
             return PlanRunResult(success=False, goal=goal, status="failed", final_url=page.url, error=f"Cache YAML load failed: {exc}")
 
