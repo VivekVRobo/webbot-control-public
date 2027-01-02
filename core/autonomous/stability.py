@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from playwright.sync_api import Page
 
+from core.errors import PLAYWRIGHT_ERRORS
+
 log = logging.getLogger("core.autonomous.stability")
 
 
@@ -88,7 +90,7 @@ def wait_for_dom_stable(
             else:
                 last_sig = sig
                 stable_since = None
-        except Exception as exc:  # noqa: BLE001
+        except PLAYWRIGHT_ERRORS as exc:
             # Execution context destroyed during fast client-side redirect — reset stability clock & keep waiting
             log.debug("DOM_STABILITY_POLL_RETRY error=%r", exc)
             last_sig = ""

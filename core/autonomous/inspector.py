@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 
 from playwright.sync_api import Page
 
+from core.errors import DOM_PROBE_ERRORS
+
 log = logging.getLogger("core.autonomous.inspector")
 
 
@@ -164,7 +166,7 @@ class PageInspector:
             ]
             log.info("PAGE_INSPECTED url=%s interactive_count=%d", page.url, len(items))
             return items
-        except Exception as exc:  # noqa: BLE001
+        except DOM_PROBE_ERRORS as exc:
             log.error("PAGE_INSPECTION_FAILED url=%s error=%r", page.url, exc)
             return []
 

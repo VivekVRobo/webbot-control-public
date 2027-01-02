@@ -177,7 +177,7 @@ def parameterize_with_planner(
             extracted_params={k: str(params[k]) for k in slot_names},
             step_templates=step_templates,
         )
-    except Exception as exc:  # noqa: BLE001
+    except (re.error, ValueError, KeyError, IndexError, TypeError) as exc:
         log.debug("PLANNER_PARAMETERIZE_FAILED error=%r", exc)
         return None
 
@@ -205,5 +205,6 @@ def match_template(
                 return None
             bound[name] = val
         return bound
-    except Exception:  # noqa: BLE001
+    except (re.error, ValueError, IndexError, TypeError) as exc:
+        log.debug("TEMPLATE_MATCH_FAILED error=%r", exc)
         return None

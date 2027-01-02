@@ -141,7 +141,7 @@ def test_step_executor_waits_after_enter_submit():
             pass
 
         def evaluate(self, script):
-            return 10
+            return {"rs": "complete", "el": 10, "inter": 2, "txtLen": 200, "title": "Article"}
 
     pg = _DelayedNavPage()
 

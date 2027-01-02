@@ -28,7 +28,7 @@ class AnnotatedImage:
 def _load_font(size: int = 14) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
         return ImageFont.truetype("arial.ttf", size)
-    except Exception:  # noqa: BLE001
+    except OSError:
         return ImageFont.load_default()
 
 
