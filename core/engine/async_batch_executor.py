@@ -6,6 +6,7 @@ import logging
 import time
 from typing import Any
 
+from core.errors import DOM_PROBE_SQLITE_ERRORS, PLAYWRIGHT_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 from core.notifications.notifier import CompositeNotifier, NotificationEvent
 from core.policy.safety_gate import SafetyGate
 from core.runtime.contracts import Mission, StepDefinition, WorkflowDefinition, new_worker_id
@@ -71,15 +72,28 @@ async def _run_async_step(
         await page.locator(target).first.click(timeout=timeout_ms)
     elif act_type == "click_handling_popup":
         ctx = page.context
+        clicked = False
+        popup_page = None
         try:
             async with ctx.expect_page(timeout=2500) as popup_info:
                 await page.locator(target).first.click(timeout=timeout_ms)
+                clicked = True
             popup_page = await popup_info.value
+            extra_data = {"popup_url": popup_page.url}
             await popup_page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
             extra_data = {"popup_url": popup_page.url}
-            await popup_page.close()
-        except Exception:  # noqa: BLE001
-            await page.locator(target).first.click(timeout=timeout_ms)
+        except PLAYWRIGHT_ERRORS as exc:
+            msg_low = str(exc).lower()
+            if clicked or "click action done" in msg_low or "waiting for scheduled navigations to finish" in msg_low:
+                log.debug("ASYNC_POPUP_NO_RETRY target=%s error=%r", target, exc)
+            else:
+                await page.locator(target).first.click(timeout=timeout_ms)
+        finally:
+            if popup_page is not None:
+                try:
+                    await popup_page.close()
+                except PLAYWRIGHT_LIFECYCLE_ERRORS as close_exc:
+                    log.debug("Ignored popup close error: %r", close_exc)
     elif act_type in ("type", "fill"):
         loc = page.locator(target).first
         text = str(params.get("text", params.get("value", "")))
@@ -227,8 +241,8 @@ class AsyncBatchExecutor:
                         u_hint = str(variables.get("url") or variables.get("start_url") or "")
                         pol = policy_runtime.resolve(u_hint)
                         eff_timeout_ms = max(timeout_ms, int(pol.click_timeout_ms) * 4)
-                    except Exception as _exc:  # noqa: BLE001
-                        log.debug("Ignored error: %r", _exc)
+                    except DOM_PROBE_SQLITE_ERRORS as _exc:
+                        log.debug("Ignored policy resolution error: %r", _exc)
                 extracted_items: dict[str, Any] = {}
                 try:
                     for step in wf.steps:
@@ -276,8 +290,8 @@ class AsyncBatchExecutor:
                 finally:
                     try:
                         await page.close()
-                    except Exception as _exc:  # noqa: BLE001
-                        log.debug("Ignored error: %r", _exc)
+                    except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+                        log.debug("Ignored async page close error: %r", _exc)
 
         if claimed_jobs:
             results = list(await asyncio.gather(*(_run_job(j) for j in claimed_jobs)))
