@@ -14,6 +14,7 @@ from typing import Any
 from playwright.sync_api import Page
 
 from core.base_bot import BotResult
+from core.errors import DOM_PROBE_ERRORS, DOM_PROBE_RUNTIME_ERRORS
 from core.omni.deep_scanner import DeepUIScanner
 from core.omni.menu_navigator import MenuNavigator
 from core.omni.modal_controller import ModalController
@@ -56,8 +57,8 @@ class OmniController:
                 if loc.count() > 0 and loc.is_visible():
                     HumanMovement.human_click(self.page, loc)
                     return BotResult(success=True, text=f"Clicked selector '{target}'", action="click")
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except DOM_PROBE_RUNTIME_ERRORS as _exc:
+                log.debug("Ignored CSS selector click error: %r", _exc)
 
         # 2. Match accessible buttons / links
         candidate_locators = [
@@ -73,13 +74,13 @@ class OmniController:
         if hasattr(self.page, "get_by_role"):
             try:
                 candidate_locators.append(self.page.get_by_role("button", name=target, exact=exact))
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except DOM_PROBE_ERRORS as _exc:
+                log.debug("Ignored get_by_role error: %r", _exc)
         if hasattr(self.page, "get_by_text"):
             try:
                 candidate_locators.append(self.page.get_by_text(target, exact=exact))
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except DOM_PROBE_ERRORS as _exc:
+                log.debug("Ignored get_by_text error: %r", _exc)
 
         url_before = getattr(self.page, "url", "")
 
@@ -103,8 +104,8 @@ class OmniController:
                             data={"url_before": url_before, "url_after": url_after, "title": title},
                             action="click",
                         )
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Skipping item after error: %r", _exc)
+            except DOM_PROBE_RUNTIME_ERRORS as _exc:
+                log.debug("Skipping click candidate after error: %r", _exc)
                 continue
 
         # 3. Scan DOM elements via DeepUIScanner
@@ -127,8 +128,8 @@ class OmniController:
                             data={"url_before": url_before, "url_after": url_after, "title": title},
                             action="click",
                         )
-                except Exception as _exc:  # noqa: BLE001
-                    log.debug("Skipping item after error: %r", _exc)
+                except DOM_PROBE_RUNTIME_ERRORS as _exc:
+                    log.debug("Skipping menu/text click candidate after error: %r", _exc)
                     continue
 
         # 4. Escalate to ResilientActor 7-Tier Fallback Pyramid
