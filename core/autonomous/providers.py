@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from core.autonomous.perception import PageSnapshot
 from core.autonomous.resolver import GroundingProvider, GroundingResult
+from core.errors import PLAYWRIGHT_LIFECYCLE_ERRORS
 from core.security.prompt_defense import sanitize_snapshot_for_llm
 
 log = logging.getLogger("core.autonomous.providers")
@@ -50,8 +51,8 @@ def _extract_first_json_object(raw_text: str) -> dict[str, Any] | None:
             obj, _ = decoder.raw_decode(normalized, start)
             if isinstance(obj, dict):
                 return obj
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except (json.JSONDecodeError, ValueError) as _exc:
+            log.debug("Ignored malformed JSON candidate: %r", _exc)
         idx = start + 1
 
 
@@ -72,7 +73,7 @@ def _parse_grounding_json(raw_text: str) -> GroundingResult | None:
             reason=str(data.get("reason", "")),
             click_coordinates=coords,
         )
-    except Exception as exc:  # noqa: BLE001
+    except (TypeError, ValueError) as exc:
         log.debug("GROUNDING_JSON_PARSE_FAILED error=%r", exc)
         return None
 
@@ -171,7 +172,8 @@ def _strip_reasoning(raw_text: str) -> str:
     try:
         from core.reasoning_extractor import ReasoningExtractor
         return ReasoningExtractor.extract(raw_text).final_text
-    except Exception:  # noqa: BLE001
+    except (ImportError, ValueError, RuntimeError) as _exc:
+        log.debug("Reasoning extraction skipped: %r", _exc)
         return raw_text
 
 
@@ -264,8 +266,8 @@ class BrowserBotGroundingProvider:
             try:
                 if not self.bot.page.is_closed():
                     self.bot.page.close()
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+                log.debug("Ignored grounding tab close error: %r", _exc)
 
 
 class BrowserBotPlannerProvider:
@@ -336,6 +338,6 @@ class BrowserBotPlannerProvider:
             try:
                 if not self.bot.page.is_closed():
                     self.bot.page.close()
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+            except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+                log.debug("Ignored grounding tab close error: %r", _exc)
 

@@ -5,9 +5,11 @@ import hashlib
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from playwright.sync_api import Locator, Page
+
+from core.errors import DOM_PROBE_ERRORS, PLAYWRIGHT_ERRORS, PLAYWRIGHT_LIFECYCLE_ERRORS
 
 log = logging.getLogger("core.autonomous.verifier")
 
@@ -41,7 +43,7 @@ class VerificationResult:
 
 def _dom_snapshot(page: Page) -> dict[str, Any]:
     try:
-        return page.evaluate("""() => {
+        return cast(dict[str, Any], page.evaluate("""() => {
             const body = document.body;
             const count = body ? body.getElementsByTagName('*').length : 0;
             const text = body ? (body.innerText || '').slice(0, 6000) : '';
@@ -51,8 +53,9 @@ def _dom_snapshot(page: Page) -> dict[str, Any]:
                 .filter(Boolean)
                 .slice(0, 5);
             return { count, text, dialogs, alerts };
-        }""")
-    except Exception:  # noqa: BLE001
+        }"""))
+    except DOM_PROBE_ERRORS as exc:
+        log.debug("DOM snapshot probe failed: %r", exc)
         return {"count": 0, "text": "", "dialogs": 0, "alerts": []}
 
 
@@ -67,7 +70,7 @@ def _read_element_state(locator: Locator | None, timeout_ms: int = 400) -> dict[
     try:
         if hasattr(locator, "count") and locator.count() == 0:
             return {}
-        return locator.evaluate("""el => {
+        return cast(dict[str, Any], locator.evaluate("""el => {
             const tag = el.tagName.toLowerCase();
             let val = null;
             let selectedLabel = '';
@@ -86,8 +89,9 @@ def _read_element_state(locator: Locator | None, timeout_ms: int = 400) -> dict[
                 expanded: el.getAttribute('aria-expanded'),
                 pressed: el.getAttribute('aria-pressed'),
             };
-        }""", timeout=timeout_ms)
-    except Exception:  # noqa: BLE001
+        }""", timeout=timeout_ms))
+    except DOM_PROBE_ERRORS as exc:
+        log.debug("Element state probe failed: %r", exc)
         return {}
 
 
@@ -104,22 +108,25 @@ class EffectVerifier:
             try:
                 rtype = getattr(getattr(resp, "request", None), "resource_type", "")
                 if rtype in ("xhr", "fetch", "document"):
-                    responses.append((int(resp.status), str(resp.url)[:180]))
-            except Exception as _exc:  # noqa: BLE001
-                log.debug("Ignored error: %r", _exc)
+                    status = getattr(resp, "status", None)
+                    if status is None:
+                        return
+                    responses.append((int(status), str(getattr(resp, "url", ""))[:180]))
+            except DOM_PROBE_ERRORS as _exc:
+                log.debug("Ignored response listener error: %r", _exc)
 
         cleanup = None
         try:
             page.on("response", _on_response)
             cleanup = lambda: page.remove_listener("response", _on_response)
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+            log.debug("Ignored listener attach error: %r", _exc)
 
         title = ""
         try:
             title = page.title()
-        except Exception as _exc:  # noqa: BLE001
-            log.debug("Ignored error: %r", _exc)
+        except PLAYWRIGHT_ERRORS as _exc:
+            log.debug("Ignored page.title() error: %r", _exc)
 
         return ActionBaseline(
             url=page.url if hasattr(page, "url") else "",
@@ -276,5 +283,5 @@ class EffectVerifier:
             if baseline.listener_cleanup:
                 try:
                     baseline.listener_cleanup()
-                except Exception as _exc:  # noqa: BLE001
-                    log.debug("Ignored error: %r", _exc)
+                except PLAYWRIGHT_LIFECYCLE_ERRORS as _exc:
+                    log.debug("Ignored listener cleanup error: %r", _exc)

@@ -115,6 +115,8 @@ files = [
     "core/autonomous/perception.py",
     "core/autonomous/planner.py",
     "core/autonomous/plan_cache.py",
+    "core/autonomous/providers.py",
+    "core/autonomous/verifier.py",
     "core/state/sqlite_store.py",
 ]
 
