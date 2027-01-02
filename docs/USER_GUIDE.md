@@ -16,8 +16,8 @@ Complete step-by-step setup for **Windows**, **macOS**, and **Linux** users. Eve
 
 ### Windows (PowerShell)
 ```powershell
-git clone https://github.com/VivekVRobo/webbot-control-public.git
-cd webbot-control-public
+git clone https://github.com/VivekVRobo/openwebbot.git
+cd openwebbot
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev,ui]" httpx
@@ -27,8 +27,8 @@ python bot.py list
 
 ### macOS (Terminal)
 ```bash
-git clone https://github.com/VivekVRobo/webbot-control-public.git
-cd webbot-control-public
+git clone https://github.com/VivekVRobo/openwebbot.git
+cd openwebbot
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,ui]" httpx
@@ -38,8 +38,8 @@ python bot.py list
 
 ### Linux (Ubuntu / Debian)
 ```bash
-git clone https://github.com/VivekVRobo/webbot-control-public.git
-cd webbot-control-public
+git clone https://github.com/VivekVRobo/openwebbot.git
+cd openwebbot
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,ui]" httpx
@@ -156,15 +156,15 @@ python bot.py mcp
 ```
 
 #### Copy-Paste MCP Client Config (Claude Desktop / Cursor / VS Code)
-Replace `/abs/path/to/webbot-control-public` with your local clone path (use `.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on macOS/Linux):
+Replace `/abs/path/to/openwebbot` with your local clone path (use `.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on macOS/Linux):
 
 ```json
 {
   "mcpServers": {
     "webbot-control": {
-      "command": "/abs/path/to/webbot-control-public/.venv/bin/python",
-      "args": ["/abs/path/to/webbot-control-public/bot.py", "mcp"],
-      "cwd": "/abs/path/to/webbot-control-public"
+      "command": "/abs/path/to/openwebbot/.venv/bin/python",
+      "args": ["/abs/path/to/openwebbot/bot.py", "mcp"],
+      "cwd": "/abs/path/to/openwebbot"
     }
   }
 }
