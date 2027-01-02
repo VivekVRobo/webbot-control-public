@@ -162,7 +162,17 @@ def test_tier1_data_and_browser_fetch_and_invalid_base64(tmp_path: Path):
 
 
 def test_tier3_network_fallback_and_tier4_screenshot_and_failure(tmp_path: Path):
+    from core.media.acquisition import _decode_data_url_bytes
+
     mgr = MediaAcquisitionManager(tmp_path / "out", min_bytes=16)
+    b64 = base64.b64encode(_TINY_PNG).decode("ascii")
+
+    # Strict base64 helper accepts RFC-style whitespace wrapping and rejects corrupt chars/empty payloads
+    assert _decode_data_url_bytes(f"data:image/png;base64,{b64[:12]}\n{b64[12:]}") == _TINY_PNG
+    assert _decode_data_url_bytes("data:image/png;base64,") is None
+    assert _decode_data_url_bytes("data:image/png;base64,***") is None
+    assert _decode_data_url_bytes("no-comma") is None
+    assert _decode_data_url_bytes(f"data:image/png;base64,{b64}***") is None
 
     # Invalid base64 in Tier 1 & 2 -> Tier 3 network succeeds for image/*
     net_page = _StubPage(

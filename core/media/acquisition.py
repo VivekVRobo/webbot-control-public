@@ -20,6 +20,19 @@ def safe_stem(item_id: str, content_hash: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_.-]+", "_", item_id) + "__" + content_hash[:8]
 
 
+def _decode_data_url_bytes(data_url: str) -> bytes | None:
+    """Strictly decode a base64 data URL (ignoring ASCII whitespace, rejecting corrupt chars)."""
+    if "," not in data_url:
+        return None
+    raw = re.sub(r"\s+", "", data_url.split(",", 1)[1])
+    if not raw:
+        return None
+    try:
+        return base64.b64decode(raw, validate=True)
+    except ValueError:
+        return None
+
+
 class MediaAcquisitionManager:
     """Acquires original full-resolution images from any webpage without UI overlays.
 
@@ -109,10 +122,7 @@ class MediaAcquisitionManager:
     def _read_src_in_browser(page: Any, src: str) -> bytes | None:
         """Fetch image inside browser context (supports blob:, data:, and https:)."""
         if src.startswith("data:"):
-            try:
-                return base64.b64decode(src.split(",", 1)[1])
-            except (ValueError, IndexError):
-                return None
+            return _decode_data_url_bytes(src)
 
         result = page.evaluate(
             """async (url) => {
@@ -132,11 +142,8 @@ class MediaAcquisitionManager:
             }""",
             src,
         )
-        if isinstance(result, str) and "," in result:
-            try:
-                return base64.b64decode(result.split(",", 1)[1])
-            except ValueError:
-                return None
+        if isinstance(result, str):
+            return _decode_data_url_bytes(result)
         return None
 
     @staticmethod
@@ -160,11 +167,8 @@ class MediaAcquisitionManager:
                 }
             }"""
         )
-        if isinstance(result, str) and "," in result:
-            try:
-                return base64.b64decode(result.split(",", 1)[1])
-            except ValueError:
-                return None
+        if isinstance(result, str):
+            return _decode_data_url_bytes(result)
         return None
 
     @staticmethod
