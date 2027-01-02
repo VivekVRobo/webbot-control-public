@@ -7,8 +7,8 @@ Thanks for helping improve `webbot-control`! Contributions of all sizes are welc
 ## Development Setup
 
 ```bash
-git clone https://github.com/VivekVRobo/webbot-control-public.git
-cd webbot-control-public
+git clone https://github.com/VivekVRobo/openwebbot.git
+cd openwebbot
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
@@ -108,7 +108,7 @@ A release tag must match the version in `pyproject.toml` with a leading `v`. The
 | --- | --- |
 | Project | `webbot-control` |
 | Owner | `VivekVRobo` |
-| Repository | `webbot-control-public` |
+| Repository | `openwebbot` |
 | Workflow filename | `release.yml` |
 | Environment | `pypi` |
 
