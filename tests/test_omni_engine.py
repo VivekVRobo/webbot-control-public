@@ -48,7 +48,14 @@ def test_omni_controller_command_dispatch():
     class DummyPage:
         url = "https://example.com"
         frames: tuple = ()
-        def evaluate(self, *_a, **_kw): return False
+        def evaluate(self, script="", *_a, **_kw):
+            s = str(script)
+            if "insideShadow" in s:
+                return {"found": False, "insideShadow": False}
+            if "innerText" in s or "innerHTML" in s or "textContent" in s:
+                return ""
+            return False
+        def title(self): return ""
         def is_closed(self): return False
         def locator(self, sel):
             class DummyLocator:
