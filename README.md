@@ -3,6 +3,7 @@
 [![CI](https://github.com/VivekVRobo/webbot-control-public/actions/workflows/ci.yml/badge.svg)](https://github.com/VivekVRobo/webbot-control-public/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![M8ven Score](https://m8ven.ai/badge/mcp/vivekvrobo-webbot-control-public-72vaj4?v=361e7fcc36e2c9cc5029cdffcc8d8f9e)](https://m8ven.ai/mcp/vivekvrobo-webbot-control-public-72vaj4?s=readme)
 
 Local-first, self-healing web application automation runtime powered by Playwright, plus a 131-app adapter catalog, zero-adapter autonomous planner, workflow engine, MCP server, and opt-in Windows desktop UI Automation support.
 
