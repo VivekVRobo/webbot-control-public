@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 
 from apps.registry import registry
-from cli.commands import apps, autonomous, evolution, ops, workflows
+from cli.commands import apps, autonomous, evolution, ops, site_packs, workflows
 from cli.helpers import setup_logging
 from cli.parser import build_parser
 
@@ -32,6 +32,7 @@ HANDLERS = {
     "desktop": ops.cmd_desktop,
     "learn": evolution.cmd_learn,
     "repair": evolution.cmd_repair,
+    "site-pack": site_packs.cmd_site_pack,
 }
 
 _KNOWN_COMMANDS = frozenset(HANDLERS) | {"-h", "--help"}
